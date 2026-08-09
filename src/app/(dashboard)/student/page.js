@@ -1,7 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { apiFetch } from "../../lib/api";
+import { apiJsonAll } from "@/app/lib/api";
+import { averagePercentage, initial, scoreColor } from "@/app/lib/display";
+import GradesTable from "@/components/shared/GradesTable";
+import Spinner from "@/components/ui/Spinner";
 
 export default function StudentDashboard() {
   const [profile, setProfile]   = useState(null);
@@ -10,30 +13,24 @@ export default function StudentDashboard() {
   const [loading, setLoading]   = useState(true);
 
   useEffect(() => {
-    Promise.all([apiFetch("/api/students"), apiFetch("/api/grades")])
-      .then(async ([pRes, gRes]) => {
-        const pJson = await pRes?.json();
-        const gJson = await gRes?.json();
-        if (pRes?.ok) setProfile(pJson.data[0] || null);
-        if (gRes?.ok) setGrades(gJson.data);
-        setLoading(false);
-      });
+    apiJsonAll(["/api/students", "/api/grades"]).then(([students, gradeList]) => {
+      if (students.ok) setProfile(students.data[0] || null);
+      if (gradeList.ok) setGrades(gradeList.data);
+      setLoading(false);
+    });
   }, []);
 
   if (loading) return <Spinner />;
   if (!profile) return <div className="alert alert-error">Profile not found. Ask your admin to complete your student profile.</div>;
 
-  const avgPct = grades.length
-    ? Math.round(grades.reduce((s, g) => s + (g.marksObtained / g.totalMarks) * 100, 0) / grades.length)
-    : null;
-  const scoreColor = (pct) => pct >= 80 ? "var(--green)" : pct >= 60 ? "var(--yellow)" : "var(--red)";
+  const avgPct = averagePercentage(grades);
 
   return (
     <div style={{ maxWidth: 760 }}>
       {/* Profile header */}
       <div className="card" style={{ display: "flex", alignItems: "center", gap: 16, marginBottom: 20 }}>
         <div style={{ width: 52, height: 52, borderRadius: 14, background: "rgba(16,185,129,0.15)", color: "#10b981", display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 700, fontSize: 22, flexShrink: 0 }}>
-          {profile.userId?.name?.charAt(0).toUpperCase() || "?"}
+          {initial(profile.userId?.name)}
         </div>
         <div style={{ flex: 1 }}>
           <p style={{ fontWeight: 700, fontSize: 16, color: "var(--text)" }}>{profile.userId?.name}</p>
@@ -69,31 +66,7 @@ export default function StudentDashboard() {
         </div>
       )}
 
-      {tab === "grades" && (
-        <div className="table-wrap">
-          {grades.length === 0
-            ? <p style={{ padding: 20, color: "var(--text-2)", fontSize: 13 }}>No grades recorded yet.</p>
-            : <table>
-                <thead><tr><th>Subject</th><th>Exam</th><th>Term</th><th>Marks</th><th>Remarks</th></tr></thead>
-                <tbody>
-                  {grades.map((g) => (
-                    <tr key={g._id}>
-                      <td style={{ fontWeight: 500 }}>{g.subjectId?.name || "—"}</td>
-                      <td className="td-muted">{g.examType || "—"}</td>
-                      <td className="td-muted">{g.term || "—"}</td>
-                      <td><span style={{ fontWeight: 700, color: scoreColor((g.marksObtained / g.totalMarks) * 100) }}>{g.marksObtained}/{g.totalMarks}</span></td>
-                      <td className="td-muted">{g.remarks || "—"}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-          }
-        </div>
-      )}
+      {tab === "grades" && <GradesTable grades={grades} />}
     </div>
   );
-}
-
-function Spinner() {
-  return <div style={{ display: "flex", alignItems: "center", gap: 8, color: "var(--text-2)" }}><span className="spinner" /> Loading…</div>;
 }

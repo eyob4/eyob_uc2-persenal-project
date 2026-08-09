@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { apiFetch } from "../../../lib/api";
+import { apiJsonAll } from "@/app/lib/api";
 import MessagesPanel from "@/components/shared/MessagesPanel";
+import Spinner from "@/components/ui/Spinner";
 
 export default function TeacherMessagesPage() {
   const [recipients, setRecipients] = useState([]);
@@ -10,28 +11,23 @@ export default function TeacherMessagesPage() {
   const [loading, setLoading]       = useState(true);
 
   useEffect(() => {
-    Promise.all([apiFetch("/api/students"), apiFetch("/api/auth/me")]).then(async ([sRes, meRes]) => {
-      const sJson  = await sRes?.json();
-      const meJson = await meRes?.json();
-      if (meRes?.ok) setUserId(meJson.data.id);
-      if (sRes?.ok) {
-        const parents = sJson.data
+    apiJsonAll(["/api/students", "/api/auth/me"]).then(([students, me]) => {
+      if (me.ok) setUserId(me.data.id);
+      if (students.ok) {
+        const parents = students.data
           .filter((s) => s.parentId?.userId)
           .map((s) => ({
             id: s.parentId.userId._id,
             name: s.parentId.userId.name,
             sub: `Parent of ${s.userId?.name || "student"}`,
           }));
-        const unique = Array.from(new Map(parents.map((p) => [p.id, p])).values());
-        setRecipients(unique);
+        setRecipients(Array.from(new Map(parents.map((p) => [p.id, p])).values()));
       }
       setLoading(false);
     });
   }, []);
 
-  if (loading) {
-    return <div style={{ display: "flex", alignItems: "center", gap: 8, color: "var(--text-2)" }}><span className="spinner" /> Loading…</div>;
-  }
+  if (loading) return <Spinner />;
 
   return <MessagesPanel recipients={recipients} currentUserId={userId} />;
 }

@@ -3,83 +3,66 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { publicPost } from "@/app/lib/api";
+import { ROLES, capitalize } from "@/app/lib/display";
+import { useFormFields } from "@/hooks/useFormFields";
+import AuthShell, { AuthForm, AuthField } from "@/components/shared/AuthShell";
+import SubmitButton from "@/components/ui/SubmitButton";
 
-const API = process.env.NEXT_PUBLIC_API_URL || "";
+const FIELDS = [
+  { key: "name",     label: "Full Name", type: "text",     placeholder: "John Doe" },
+  { key: "email",    label: "Email",     type: "email",    placeholder: "you@school.com" },
+  { key: "password", label: "Password",  type: "password", placeholder: "••••••••" },
+];
 
 export default function RegisterPage() {
   const router = useRouter();
-  const [form, setForm]       = useState({ name: "", email: "", password: "", role: "student" });
+  const { values: form, set } = useFormFields({ name: "", email: "", password: "", role: "student" });
   const [error, setError]     = useState("");
   const [loading, setLoading] = useState(false);
-
-  const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
 
   async function handleSubmit(e) {
     e.preventDefault();
     setLoading(true); setError("");
-    try {
-      const res  = await fetch(`${API}/api/auth/register`, {
-        method: "POST",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(form),
-      });
-      const json = await res.json();
-      if (!res.ok || !json.success) { setError(json.message || "Registration failed"); return; }
-      router.push("/login");
-    } catch {
-      setError("Cannot reach the app server. Please try again.");
-    } finally {
-      setLoading(false);
+    const { ok, message } = await publicPost("/api/auth/register", form);
+    setLoading(false);
+    if (!ok) {
+      setError(message || "Registration failed");
+      return;
     }
+    router.push("/login");
   }
 
   return (
-    <div className="pub-page">
-      <div style={{ width: "100%", maxWidth: 380, display: "flex", flexDirection: "column", gap: 16 }}>
+    <AuthShell
+      title="Create account"
+      subtitle="Join SchoolMS as admin, teacher, student, or parent"
+      footer={
+        <p style={{ textAlign: "center", fontSize: 13, color: "var(--text-2)" }}>
+          Already have an account?{" "}
+          <Link href="/login" style={{ color: "var(--accent)", fontWeight: 600 }}>Sign in</Link>
+        </p>
+      }
+    >
+      <AuthForm onSubmit={handleSubmit}>
+        {FIELDS.map(({ key, label, type, placeholder }) => (
+          <AuthField key={key} label={label} type={type} value={form[key]} onChange={set(key)}
+            placeholder={placeholder} required />
+        ))}
 
-        <div style={{ textAlign: "center", marginBottom: 4 }}>
-          <div className="pub-logo" style={{ background: "var(--accent)" }}>S</div>
-          <h1 className="pub-title">Create account</h1>
-          <p className="pub-sub">Join SchoolMS as admin, teacher, student, or parent</p>
+        <div>
+          <label className="form-label">Role</label>
+          <select value={form.role} onChange={set("role")} className="input">
+            {ROLES.map((r) => <option key={r} value={r}>{capitalize(r)}</option>)}
+          </select>
         </div>
 
-        <div className="pub-card">
-          <form onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-            {[
-              { key: "name",     label: "Full Name", type: "text",     placeholder: "John Doe" },
-              { key: "email",    label: "Email",     type: "email",    placeholder: "you@school.com" },
-              { key: "password", label: "Password",  type: "password", placeholder: "••••••••" },
-            ].map(({ key, label, type, placeholder }) => (
-              <div key={key}>
-                <label className="form-label">{label}</label>
-                <input type={type} value={form[key]} onChange={set(key)} placeholder={placeholder} required className="input" />
-              </div>
-            ))}
+        {error && <div className="alert alert-error">{error}</div>}
 
-            <div>
-              <label className="form-label">Role</label>
-              <select value={form.role} onChange={set("role")} className="input">
-                {["admin","teacher","student","parent"].map((r) => (
-                  <option key={r} value={r}>{r.charAt(0).toUpperCase() + r.slice(1)}</option>
-                ))}
-              </select>
-            </div>
-
-            {error && <div className="alert alert-error">{error}</div>}
-
-            <button type="submit" disabled={loading} className="btn btn-primary" style={{ width: "100%", marginTop: 4, padding: "10px" }}>
-              {loading ? <><span className="spinner" style={{ borderTopColor: "#fff" }} /> Creating…</> : "Create Account"}
-            </button>
-          </form>
-
-          <hr className="pub-divider" />
-          <p style={{ textAlign: "center", fontSize: 13, color: "var(--text-2)" }}>
-            Already have an account?{" "}
-            <Link href="/login" style={{ color: "var(--accent)", fontWeight: 600 }}>Sign in</Link>
-          </p>
-        </div>
-      </div>
-    </div>
+        <SubmitButton saving={loading} savingLabel="Creating…" style={{ width: "100%", marginTop: 4, padding: "10px" }}>
+          Create Account
+        </SubmitButton>
+      </AuthForm>
+    </AuthShell>
   );
 }

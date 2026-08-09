@@ -1,14 +1,13 @@
 import crypto from "crypto";
 import { connectToDatabase } from "@/lib/mongodb";
-import { successResponse, errorResponse } from "@/lib/utils";
+import { successResponse, errorResponse, parseBody } from "@/lib/utils";
 import User from "@/models/User";
 import PasswordResetToken from "@/models/PasswordResetToken";
 
 const TOKEN_TTL_MS = 60 * 60 * 1000; // 1 hour
 
 export async function POST(request) {
-  const body = await request.json().catch(() => ({}));
-  const { email } = body;
+  const { email } = await parseBody(request);
 
   if (!email) {
     return errorResponse("Email is required", 400);

@@ -2,8 +2,9 @@
 
 import { useState } from "react";
 import Link from "next/link";
-
-const API = process.env.NEXT_PUBLIC_API_URL || "";
+import { publicPost } from "@/app/lib/api";
+import AuthShell, { AuthForm, AuthField } from "@/components/shared/AuthShell";
+import SubmitButton from "@/components/ui/SubmitButton";
 
 export default function ForgotPasswordPage() {
   const [email, setEmail]     = useState("");
@@ -14,58 +15,41 @@ export default function ForgotPasswordPage() {
   async function handleSubmit(e) {
     e.preventDefault();
     setLoading(true); setError("");
-    try {
-      const res  = await fetch(`${API}/api/auth/forgot-password`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email }),
-      });
-      const json = await res.json();
-      if (!res.ok || !json.success) { setError(json.message || "Something went wrong"); return; }
-      setSent(true);
-    } catch {
-      setError("Cannot reach the app server. Please try again.");
-    } finally {
-      setLoading(false);
+    const { ok, message } = await publicPost("/api/auth/forgot-password", { email });
+    setLoading(false);
+    if (!ok) {
+      setError(message || "Something went wrong");
+      return;
     }
+    setSent(true);
   }
 
   return (
-    <div className="pub-page">
-      <div style={{ width: "100%", maxWidth: 380, display: "flex", flexDirection: "column", gap: 16 }}>
-        <div style={{ textAlign: "center", marginBottom: 4 }}>
-          <div className="pub-logo" style={{ background: "var(--accent)" }}>S</div>
-          <h1 className="pub-title">Reset your password</h1>
-          <p className="pub-sub">We'll email you a link to reset it</p>
+    <AuthShell
+      title="Reset your password"
+      subtitle="We'll email you a link to reset it"
+      footer={
+        <p style={{ textAlign: "center", fontSize: 13, color: "var(--text-2)" }}>
+          <Link href="/login" style={{ color: "var(--accent)", fontWeight: 600 }}>Back to sign in</Link>
+        </p>
+      }
+    >
+      {sent ? (
+        <div className="alert alert-success">
+          If that email is registered, a reset link has been sent.
         </div>
+      ) : (
+        <AuthForm onSubmit={handleSubmit}>
+          <AuthField label="Email" type="email" value={email} onChange={(e) => setEmail(e.target.value)}
+            placeholder="you@school.com" required />
 
-        <div className="pub-card">
-          {sent ? (
-            <div className="alert alert-success">
-              If that email is registered, a reset link has been sent.
-            </div>
-          ) : (
-            <form onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-              <div>
-                <label className="form-label">Email</label>
-                <input type="email" value={email} onChange={(e) => setEmail(e.target.value)}
-                  placeholder="you@school.com" required className="input" />
-              </div>
+          {error && <div className="alert alert-error">{error}</div>}
 
-              {error && <div className="alert alert-error">{error}</div>}
-
-              <button type="submit" disabled={loading} className="btn btn-primary" style={{ width: "100%", marginTop: 4, padding: "10px" }}>
-                {loading ? <><span className="spinner" style={{ borderTopColor: "#fff" }} /> Sending…</> : "Send Reset Link"}
-              </button>
-            </form>
-          )}
-
-          <hr className="pub-divider" />
-          <p style={{ textAlign: "center", fontSize: 13, color: "var(--text-2)" }}>
-            <Link href="/login" style={{ color: "var(--accent)", fontWeight: 600 }}>Back to sign in</Link>
-          </p>
-        </div>
-      </div>
-    </div>
+          <SubmitButton saving={loading} savingLabel="Sending…" style={{ width: "100%", marginTop: 4, padding: "10px" }}>
+            Send Reset Link
+          </SubmitButton>
+        </AuthForm>
+      )}
+    </AuthShell>
   );
 }

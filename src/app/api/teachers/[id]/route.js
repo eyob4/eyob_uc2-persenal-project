@@ -1,41 +1,14 @@
-import { connectToDatabase } from "@/lib/mongodb";
-import { getAuthUser } from "@/lib/auth";
-import { requireRole } from "@/lib/permissions";
-import { successResponse, errorResponse } from "@/lib/utils";
+import { withAuth, updateById, deleteById } from "@/lib/route";
 import Teacher from "@/models/Teacher";
 
-export async function PUT(request, { params }) {
-  const user = await getAuthUser(request);
-  const denied = requireRole(user, ["admin"]);
-  if (denied) return denied;
-
-  const { id } = await params;
-  const body = await request.json().catch(() => ({}));
+export const PUT = withAuth(["admin"], async ({ params, body }) => {
   const { qualification, joiningDate } = body;
-
-  await connectToDatabase();
-  const updated = await Teacher.findByIdAndUpdate(
-    id,
+  return updateById(
+    Teacher,
+    params.id,
     { qualification, joiningDate: joiningDate || undefined },
-    { new: true }
-  ).populate("userId", "name email");
+    { label: "Teacher", populate: [["userId", "name email"]] }
+  );
+});
 
-  if (!updated) {
-    return errorResponse("Teacher not found", 404);
-  }
-  return successResponse(updated, "Teacher updated");
-}
-
-export async function DELETE(request, { params }) {
-  const user = await getAuthUser(request);
-  const denied = requireRole(user, ["admin"]);
-  if (denied) return denied;
-
-  const { id } = await params;
-  await connectToDatabase();
-  const deleted = await Teacher.findByIdAndDelete(id);
-  if (!deleted) {
-    return errorResponse("Teacher not found", 404);
-  }
-  return successResponse(null, "Teacher removed");
-}
+export const DELETE = withAuth(["admin"], ({ params }) => deleteById(Teacher, params.id, { label: "Teacher" }));

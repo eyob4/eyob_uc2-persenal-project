@@ -1,12 +1,11 @@
 import crypto from "crypto";
 import { connectToDatabase } from "@/lib/mongodb";
-import { successResponse, errorResponse } from "@/lib/utils";
+import { successResponse, errorResponse, parseBody } from "@/lib/utils";
 import User from "@/models/User";
 import PasswordResetToken from "@/models/PasswordResetToken";
 
 export async function POST(request) {
-  const body = await request.json().catch(() => ({}));
-  const { token, password } = body;
+  const { token, password } = await parseBody(request);
 
   if (!token || !password) {
     return errorResponse("Missing token or new password", 400);

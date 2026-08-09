@@ -1,18 +1,11 @@
-import { connectToDatabase } from "@/lib/mongodb";
-import { getAuthUser } from "@/lib/auth";
-import { requireRole } from "@/lib/permissions";
+import { withAuth } from "@/lib/route";
 import { successResponse, errorResponse } from "@/lib/utils";
-import { createRoleProfile } from "@/lib/profiles";
+import { createUserWithProfile, publicUser } from "@/lib/profiles";
 import User from "@/models/User";
 import Student from "@/models/Student";
 import Parent from "@/models/Parent";
 
-export async function GET(request) {
-  const user = await getAuthUser(request);
-  const denied = requireRole(user, ["admin"]);
-  if (denied) return denied;
-
-  await connectToDatabase();
+export const GET = withAuth(["admin"], async () => {
   const users = await User.find().select("-password").lean();
 
   const studentUserIds = users.filter((u) => u.role === "student").map((u) => u._id);
@@ -31,31 +24,16 @@ export async function GET(request) {
   }));
 
   return successResponse(enriched);
-}
+});
 
-export async function POST(request) {
-  const user = await getAuthUser(request);
-  const denied = requireRole(user, ["admin"]);
-  if (denied) return denied;
-
-  const body = await request.json().catch(() => ({}));
+export const POST = withAuth(["admin"], async ({ body }) => {
   const { name, email, password, role } = body;
   if (!name || !email || !password || !role) {
     return errorResponse("Missing required fields", 400);
   }
 
-  await connectToDatabase();
-  const existing = await User.findOne({ email });
-  if (existing) {
-    return errorResponse("Email already registered", 400);
-  }
+  const { error, user: created } = await createUserWithProfile({ name, email, password, role });
+  if (error) return error;
 
-  const created = await User.create({ name, email, password, role });
-  await createRoleProfile(role, created._id);
-
-  return successResponse(
-    { id: created._id, name: created.name, email: created.email, role: created.role },
-    "Created user",
-    { status: 201 }
-  );
-}
+  return successResponse(publicUser(created), "Created user", { status: 201 });
+});
