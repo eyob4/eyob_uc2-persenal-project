@@ -1,21 +1,22 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { apiFetch } from "../../../lib/api";
+import { apiRequest } from "../../../lib/api";
 import MessagesPanel from "@/components/shared/MessagesPanel";
 
 export default function TeacherMessagesPage() {
   const [recipients, setRecipients] = useState([]);
   const [userId, setUserId]         = useState(null);
   const [loading, setLoading]       = useState(true);
+  const [error, setError]           = useState("");
 
   useEffect(() => {
-    Promise.all([apiFetch("/api/students"), apiFetch("/api/auth/me")]).then(async ([sRes, meRes]) => {
-      const sJson  = await sRes?.json();
-      const meJson = await meRes?.json();
-      if (meRes?.ok) setUserId(meJson.data.id);
-      if (sRes?.ok) {
-        const parents = sJson.data
+    Promise.all([apiRequest("/api/students"), apiRequest("/api/auth/me")]).then(([studentsRes, meRes]) => {
+      const failed = [studentsRes, meRes].find((r) => !r.ok);
+      if (failed) setError(failed.message);
+      if (meRes.ok) setUserId(meRes.data?.id ?? null);
+      if (studentsRes.ok) {
+        const parents = (studentsRes.data || [])
           .filter((s) => s.parentId?.userId)
           .map((s) => ({
             id: s.parentId.userId._id,
@@ -31,6 +32,10 @@ export default function TeacherMessagesPage() {
 
   if (loading) {
     return <div style={{ display: "flex", alignItems: "center", gap: 8, color: "var(--text-2)" }}><span className="spinner" /> Loading…</div>;
+  }
+
+  if (error) {
+    return <div className="alert alert-error">{error}</div>;
   }
 
   return <MessagesPanel recipients={recipients} currentUserId={userId} />;

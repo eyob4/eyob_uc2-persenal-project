@@ -1,7 +1,8 @@
 import { getAuthUser } from "@/lib/auth";
 import { successResponse, errorResponse } from "@/lib/utils";
+import { withErrorHandling } from "@/lib/apiHandler";
 
-export async function GET(request) {
+async function getHandler(request) {
   const user = await getAuthUser(request);
   if (!user) {
     return errorResponse("Unauthorized", 401);
@@ -14,3 +15,5 @@ export async function GET(request) {
     avatar: user.avatar,
   });
 }
+
+export const GET = withErrorHandling(getHandler, "api/auth/me");

@@ -3,8 +3,9 @@ import { getAuthUser } from "@/lib/auth";
 import { requireRole } from "@/lib/permissions";
 import { successResponse, errorResponse } from "@/lib/utils";
 import Parent from "@/models/Parent";
+import { withErrorHandling } from "@/lib/apiHandler";
 
-export async function GET(request) {
+async function getHandler(request) {
   const user = await getAuthUser(request);
   const denied = requireRole(user, ["admin", "parent"]);
   if (denied) return denied;
@@ -27,3 +28,5 @@ export async function GET(request) {
   }
   return successResponse(own);
 }
+
+export const GET = withErrorHandling(getHandler, "api/parents");

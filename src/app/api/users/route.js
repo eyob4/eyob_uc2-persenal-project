@@ -6,8 +6,9 @@ import { createRoleProfile } from "@/lib/profiles";
 import User from "@/models/User";
 import Student from "@/models/Student";
 import Parent from "@/models/Parent";
+import { withErrorHandling, parseJsonBody } from "@/lib/apiHandler";
 
-export async function GET(request) {
+async function getHandler(request) {
   const user = await getAuthUser(request);
   const denied = requireRole(user, ["admin"]);
   if (denied) return denied;
@@ -33,12 +34,12 @@ export async function GET(request) {
   return successResponse(enriched);
 }
 
-export async function POST(request) {
+async function postHandler(request) {
   const user = await getAuthUser(request);
   const denied = requireRole(user, ["admin"]);
   if (denied) return denied;
 
-  const body = await request.json().catch(() => ({}));
+  const body = await parseJsonBody(request);
   const { name, email, password, role } = body;
   if (!name || !email || !password || !role) {
     return errorResponse("Missing required fields", 400);
@@ -59,3 +60,6 @@ export async function POST(request) {
     { status: 201 }
   );
 }
+
+export const GET = withErrorHandling(getHandler, "api/users");
+export const POST = withErrorHandling(postHandler, "api/users");

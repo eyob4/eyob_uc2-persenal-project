@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { apiFetch } from "../../../lib/api";
+import { apiRequest } from "../../../lib/api";
 
 const EMPTY_NEW  = { name: "", email: "", password: "" };
 const EMPTY_EDIT = { phone: "", occupation: "" };
@@ -21,9 +21,12 @@ export default function AdminParentsPage() {
   }, []);
 
   async function loadParents() {
-    const res  = await apiFetch("/api/parents");
-    const json = await res?.json();
-    if (res?.ok) setParents(json.data);
+    const res = await apiRequest("/api/parents");
+    if (res.ok) {
+      setParents(res.data || []);
+    } else {
+      setMsg({ ok: false, text: res.message });
+    }
     setLoading(false);
   }
 
@@ -33,15 +36,14 @@ export default function AdminParentsPage() {
   async function handleCreate(e) {
     e.preventDefault();
     setSaving(true); setMsg(null);
-    const res  = await apiFetch("/api/users", { method: "POST", body: JSON.stringify({ ...newForm, role: "parent" }) });
-    const json = await res?.json();
+    const res = await apiRequest("/api/users", { method: "POST", body: JSON.stringify({ ...newForm, role: "parent" }) });
     setSaving(false);
-    if (res?.ok) {
+    if (res.ok) {
       setMsg({ ok: true, text: `Parent account "${newForm.name}" created.` });
       setNewForm(EMPTY_NEW); setMode(null);
       loadParents();
     } else {
-      setMsg({ ok: false, text: json?.message || "Failed." });
+      setMsg({ ok: false, text: res.message || "Failed to create parent." });
     }
   }
 
@@ -55,22 +57,26 @@ export default function AdminParentsPage() {
   async function handleEdit(e) {
     e.preventDefault();
     setSaving(true); setMsg(null);
-    const res  = await apiFetch(`/api/parents/${editId}`, { method: "PUT", body: JSON.stringify(editForm) });
-    const json = await res?.json();
+    const res = await apiRequest(`/api/parents/${editId}`, { method: "PUT", body: JSON.stringify(editForm) });
     setSaving(false);
-    if (res?.ok) {
+    if (res.ok) {
       setMsg({ ok: true, text: "Parent updated." });
       setMode(null); setEditId(null);
       loadParents();
     } else {
-      setMsg({ ok: false, text: json?.message || "Failed." });
+      setMsg({ ok: false, text: res.message || "Failed to update parent." });
     }
   }
 
   async function handleDelete(id) {
     if (!confirm("Delete this parent profile?")) return;
-    const res = await apiFetch(`/api/parents/${id}`, { method: "DELETE" });
-    if (res?.ok) { setParents((p) => p.filter((x) => x._id !== id)); setMsg({ ok: true, text: "Parent profile deleted." }); }
+    const res = await apiRequest(`/api/parents/${id}`, { method: "DELETE" });
+    if (res.ok) {
+      setParents((p) => p.filter((x) => x._id !== id));
+      setMsg({ ok: true, text: "Parent profile deleted." });
+    } else {
+      setMsg({ ok: false, text: res.message || "Failed to delete parent profile." });
+    }
   }
 
   if (loading) return <Spinner />;

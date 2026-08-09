@@ -5,8 +5,9 @@ import { successResponse, errorResponse } from "@/lib/utils";
 import Grade from "@/models/Grade";
 import Student from "@/models/Student";
 import Parent from "@/models/Parent";
+import { withErrorHandling, parseJsonBody } from "@/lib/apiHandler";
 
-export async function GET(request) {
+async function getHandler(request) {
   const user = await getAuthUser(request);
   const denied = requireRole(user, []);
   if (denied) return denied;
@@ -44,12 +45,12 @@ export async function GET(request) {
   return successResponse(grades);
 }
 
-export async function POST(request) {
+async function postHandler(request) {
   const user = await getAuthUser(request);
   const denied = requireRole(user, ["teacher", "admin"]);
   if (denied) return denied;
 
-  const body = await request.json().catch(() => ({}));
+  const body = await parseJsonBody(request);
   const { studentId, subjectId, examType, marksObtained, totalMarks, term, remarks } = body;
   if (!studentId || !subjectId || marksObtained == null || totalMarks == null) {
     return errorResponse("studentId, subjectId, marksObtained, and totalMarks are required", 400);
@@ -61,3 +62,6 @@ export async function POST(request) {
 
   return successResponse(created, "Grade recorded", { status: 201 });
 }
+
+export const GET = withErrorHandling(getHandler, "api/grades");
+export const POST = withErrorHandling(postHandler, "api/grades");

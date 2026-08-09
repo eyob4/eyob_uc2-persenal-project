@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { apiFetch } from "../../../lib/api";
+import { apiRequest } from "../../../lib/api";
 
 const EMPTY = { subjectId: "", examType: "", marksObtained: "", totalMarks: "", term: "", remarks: "" };
 
@@ -17,20 +17,24 @@ export default function TeacherGradesPage() {
   const [saving, setSaving]     = useState(false);
 
   useEffect(() => {
-    Promise.all([apiFetch("/api/students"), apiFetch("/api/subjects")]).then(async ([sRes, subRes]) => {
-      const sJson = await sRes?.json();
-      const subJson = await subRes?.json();
-      if (sRes?.ok) setStudents(sJson.data);
-      if (subRes?.ok) setSubjects(subJson.data);
+    Promise.all([apiRequest("/api/students"), apiRequest("/api/subjects")]).then(([studentsRes, subjectsRes]) => {
+      const failed = [studentsRes, subjectsRes].find((r) => !r.ok);
+      if (failed) setMsg({ ok: false, text: failed.message });
+      if (studentsRes.ok) setStudents(studentsRes.data || []);
+      if (subjectsRes.ok) setSubjects(subjectsRes.data || []);
       setLoading(false);
     });
   }, []);
 
   async function selectStudent(s) {
     setSelected(s); setMsg(null); setGradesLoading(true);
-    const res  = await apiFetch(`/api/grades?studentId=${s._id}`);
-    const json = await res?.json();
-    if (res?.ok) setGrades(json.data);
+    const res = await apiRequest(`/api/grades?studentId=${s._id}`);
+    if (res.ok) {
+      setGrades(res.data || []);
+    } else {
+      setGrades([]);
+      setMsg({ ok: false, text: res.message });
+    }
     setGradesLoading(false);
   }
 
@@ -39,7 +43,7 @@ export default function TeacherGradesPage() {
   async function handleSubmit(e) {
     e.preventDefault();
     setSaving(true); setMsg(null);
-    const res = await apiFetch("/api/grades", {
+    const res = await apiRequest("/api/grades", {
       method: "POST",
       body: JSON.stringify({
         ...form,
@@ -48,14 +52,13 @@ export default function TeacherGradesPage() {
         totalMarks: Number(form.totalMarks),
       }),
     });
-    const json = await res?.json();
     setSaving(false);
-    if (res?.ok) {
-      setGrades((prev) => [json.data, ...prev]);
+    if (res.ok) {
+      setGrades((prev) => [res.data, ...prev]);
       setMsg({ ok: true, text: "Grade saved successfully." });
       setForm(EMPTY);
     } else {
-      setMsg({ ok: false, text: json?.message || "Failed to save grade." });
+      setMsg({ ok: false, text: res.message || "Failed to save grade." });
     }
   }
 
@@ -72,6 +75,8 @@ export default function TeacherGradesPage() {
         <h1 className="page-title">Grades</h1>
         <p className="page-sub">Record and review student grades</p>
       </div>
+
+      {msg && !selected && <div className={`alert ${msg.ok ? "alert-success" : "alert-error"}`} style={{ marginBottom: 16 }}>{msg.text}</div>}
 
       <div style={{ display: "grid", gridTemplateColumns: "220px 1fr", gap: 20, alignItems: "start" }}>
         {/* Student list */}

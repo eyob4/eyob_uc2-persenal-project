@@ -3,8 +3,9 @@ import { getAuthUser } from "@/lib/auth";
 import { requireRole } from "@/lib/permissions";
 import { successResponse } from "@/lib/utils";
 import Teacher from "@/models/Teacher";
+import { withErrorHandling } from "@/lib/apiHandler";
 
-export async function GET(request) {
+async function getHandler(request) {
   const user = await getAuthUser(request);
   const denied = requireRole(user, []);
   if (denied) return denied;
@@ -17,3 +18,5 @@ export async function GET(request) {
 
   return successResponse(teachers);
 }
+
+export const GET = withErrorHandling(getHandler, "api/teachers");

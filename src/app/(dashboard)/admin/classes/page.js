@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { apiFetch } from "../../../lib/api";
+import { apiRequest } from "../../../lib/api";
 
 const EMPTY = { name: "" };
 
@@ -18,9 +18,12 @@ export default function AdminClassesPage() {
   }, []);
 
   async function loadClasses() {
-    const res = await apiFetch("/api/classes");
-    const json = await res?.json();
-    if (res?.ok) setClasses(json.data);
+    const res = await apiRequest("/api/classes");
+    if (res.ok) {
+      setClasses(res.data || []);
+    } else {
+      setMsg({ ok: false, text: res.message });
+    }
     setLoading(false);
   }
 
@@ -29,22 +32,26 @@ export default function AdminClassesPage() {
   async function handleSubmit(e) {
     e.preventDefault();
     setSaving(true); setMsg(null);
-    const res  = await apiFetch("/api/classes", { method: "POST", body: JSON.stringify(form) });
-    const json = await res?.json();
+    const res = await apiRequest("/api/classes", { method: "POST", body: JSON.stringify(form) });
     setSaving(false);
-    if (res?.ok) {
+    if (res.ok) {
       setMsg({ ok: true, text: `Class "${form.name}" created.` });
       setForm(EMPTY); setShowForm(false);
       loadClasses();
     } else {
-      setMsg({ ok: false, text: json?.message || "Failed." });
+      setMsg({ ok: false, text: res.message || "Failed to create class." });
     }
   }
 
   async function handleDelete(id) {
     if (!confirm("Delete this class?")) return;
-    const res = await apiFetch(`/api/classes/${id}`, { method: "DELETE" });
-    if (res?.ok) { setClasses((c) => c.filter((x) => x._id !== id)); setMsg({ ok: true, text: "Class deleted." }); }
+    const res = await apiRequest(`/api/classes/${id}`, { method: "DELETE" });
+    if (res.ok) {
+      setClasses((c) => c.filter((x) => x._id !== id));
+      setMsg({ ok: true, text: "Class deleted." });
+    } else {
+      setMsg({ ok: false, text: res.message || "Failed to delete class." });
+    }
   }
 
   if (loading) return <Spinner />;

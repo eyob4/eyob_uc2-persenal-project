@@ -15,10 +15,20 @@ export function signToken(payload) {
   return jwt.sign(payload, getSecret(), { expiresIn: "7d" });
 }
 
+/**
+ * Returns the token payload, or null when the token itself is invalid/expired.
+ * A missing JWT_SECRET is a misconfiguration, not a bad token, so getSecret()
+ * is called outside the try and its error propagates instead of masquerading
+ * as "not signed in".
+ */
 export function verifyToken(token) {
+  const secret = getSecret();
   try {
-    return jwt.verify(token, getSecret());
-  } catch {
-    return null;
+    return jwt.verify(token, secret);
+  } catch (error) {
+    if (error instanceof jwt.JsonWebTokenError || error instanceof jwt.TokenExpiredError) {
+      return null;
+    }
+    throw error;
   }
 }

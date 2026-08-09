@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { apiFetch } from "../../lib/api";
+import { apiRequest } from "../../lib/api";
 
 const ROLE_COLOR = { admin: "#6366f1", teacher: "#8b5cf6", student: "#10b981", parent: "#f59e0b" };
 
@@ -12,25 +12,30 @@ export default function AdminDashboard() {
   const [error, setError]       = useState("");
 
   useEffect(() => {
-    Promise.all([apiFetch("/api/users"), apiFetch("/api/students")]).then(async ([uRes, sRes]) => {
-      const uJson = await uRes?.json();
-      const sJson = await sRes?.json();
-      if (uRes?.ok) setUsers(uJson.data); else setError("Failed to load data");
-      if (sRes?.ok) setStudents(sJson.data);
+    Promise.all([apiRequest("/api/users"), apiRequest("/api/students")]).then(([usersRes, studentsRes]) => {
+      const failed = [usersRes, studentsRes].find((r) => !r.ok);
+      if (failed) setError(failed.message);
+      if (usersRes.ok) setUsers(usersRes.data || []);
+      if (studentsRes.ok) setStudents(studentsRes.data || []);
       setLoading(false);
     });
   }, []);
 
   async function deleteStudent(id) {
     if (!confirm("Delete this student?")) return;
-    const res = await apiFetch(`/api/students/${id}`, { method: "DELETE" });
-    if (res?.ok) setStudents((s) => s.filter((x) => x._id !== id));
+    const res = await apiRequest(`/api/students/${id}`, { method: "DELETE" });
+    if (res.ok) {
+      setStudents((s) => s.filter((x) => x._id !== id));
+      setError("");
+    } else {
+      setError(res.message);
+    }
   }
 
   const counts = users.reduce((a, u) => { a[u.role] = (a[u.role] || 0) + 1; return a; }, {});
 
   if (loading) return <Spinner />;
-  if (error)   return <div className="alert alert-error">{error}</div>;
+  if (error && !users.length) return <div className="alert alert-error">{error}</div>;
 
   return (
     <div style={{ maxWidth: 900 }}>
@@ -38,6 +43,8 @@ export default function AdminDashboard() {
         <h1 className="page-title">Admin Dashboard</h1>
         <p className="page-sub">System overview and user management</p>
       </div>
+
+      {error && <div className="alert alert-error" style={{ marginBottom: 16 }}>{error}</div>}
 
       {/* Stats */}
       <div className="stat-grid">

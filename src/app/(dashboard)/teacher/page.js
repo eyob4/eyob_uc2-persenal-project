@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { apiFetch } from "../../lib/api";
+import { apiRequest } from "../../lib/api";
 
 export default function TeacherDashboard() {
   const [students, setStudents] = useState([]);
@@ -14,18 +14,18 @@ export default function TeacherDashboard() {
   const [msg, setMsg]           = useState(null);
 
   useEffect(() => {
-    Promise.all([apiFetch("/api/students"), apiFetch("/api/subjects")]).then(async ([sRes, subRes]) => {
-      const sJson = await sRes?.json();
-      const subJson = await subRes?.json();
-      if (sRes?.ok) setStudents(sJson.data);
-      if (subRes?.ok) setSubjects(subJson.data);
+    Promise.all([apiRequest("/api/students"), apiRequest("/api/subjects")]).then(([studentsRes, subjectsRes]) => {
+      const failed = [studentsRes, subjectsRes].find((r) => !r.ok);
+      if (failed) setMsg({ ok: false, text: failed.message });
+      if (studentsRes.ok) setStudents(studentsRes.data || []);
+      if (subjectsRes.ok) setSubjects(subjectsRes.data || []);
       setLoading(false);
     });
   }, []);
 
   async function submitGrade(e) {
     e.preventDefault();
-    const res = await apiFetch("/api/grades", {
+    const res = await apiRequest("/api/grades", {
       method: "POST",
       body: JSON.stringify({
         ...grade,
@@ -34,17 +34,17 @@ export default function TeacherDashboard() {
         totalMarks: Number(grade.totalMarks),
       }),
     });
-    setMsg(res?.ok ? { ok: true, text: "Grade saved." } : { ok: false, text: "Failed to save grade." });
-    if (res?.ok) setGrade({ subjectId: "", examType: "", term: "", marksObtained: "", totalMarks: "", remarks: "" });
+    setMsg(res.ok ? { ok: true, text: "Grade saved." } : { ok: false, text: res.message || "Failed to save grade." });
+    if (res.ok) setGrade({ subjectId: "", examType: "", term: "", marksObtained: "", totalMarks: "", remarks: "" });
   }
 
   async function submitAtt(e) {
     e.preventDefault();
-    const res = await apiFetch("/api/attendance", {
+    const res = await apiRequest("/api/attendance", {
       method: "POST",
       body: JSON.stringify({ studentId: selected._id, classId: selected.classId?._id, ...att }),
     });
-    setMsg(res?.ok ? { ok: true, text: "Attendance recorded." } : { ok: false, text: "Failed." });
+    setMsg(res.ok ? { ok: true, text: "Attendance recorded." } : { ok: false, text: res.message || "Failed to record attendance." });
   }
 
   if (loading) return <Spinner />;
@@ -55,6 +55,8 @@ export default function TeacherDashboard() {
         <h1 className="page-title">Teacher Dashboard</h1>
         <p className="page-sub">Select a student to record grades or attendance</p>
       </div>
+
+      {msg && !selected && <div className={`alert ${msg.ok ? "alert-success" : "alert-error"}`} style={{ marginBottom: 16 }}>{msg.text}</div>}
 
       {/* Student picker */}
       <div className="picker-grid">

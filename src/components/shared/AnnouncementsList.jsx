@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { apiFetch } from "@/app/lib/api";
+import { apiRequest } from "@/app/lib/api";
 import AnnouncementCard from "@/components/shared/AnnouncementCard";
 
 const EMPTY = { title: "", message: "", targetRole: "all" };
@@ -15,9 +15,12 @@ export default function AnnouncementsList({ canManage = false }) {
   const [msg, setMsg]           = useState(null);
 
   useEffect(() => {
-    apiFetch("/api/announcements").then(async (res) => {
-      const json = await res?.json();
-      if (res?.ok) setItems(json.data);
+    apiRequest("/api/announcements").then((res) => {
+      if (res.ok) {
+        setItems(res.data || []);
+      } else {
+        setMsg({ ok: false, text: res.message });
+      }
       setLoading(false);
     });
   }, []);
@@ -27,21 +30,25 @@ export default function AnnouncementsList({ canManage = false }) {
   async function handleSubmit(e) {
     e.preventDefault();
     setSaving(true); setMsg(null);
-    const res  = await apiFetch("/api/announcements", { method: "POST", body: JSON.stringify(form) });
-    const json = await res?.json();
+    const res = await apiRequest("/api/announcements", { method: "POST", body: JSON.stringify(form) });
     setSaving(false);
-    if (res?.ok) {
-      setItems((prev) => [json.data, ...prev]);
+    if (res.ok) {
+      setItems((prev) => [res.data, ...prev]);
       setForm(EMPTY); setShowForm(false);
     } else {
-      setMsg({ ok: false, text: json?.message || "Failed." });
+      setMsg({ ok: false, text: res.message || "Failed to post announcement." });
     }
   }
 
   async function handleDelete(id) {
     if (!confirm("Delete this announcement?")) return;
-    const res = await apiFetch(`/api/announcements/${id}`, { method: "DELETE" });
-    if (res?.ok) setItems((prev) => prev.filter((a) => a._id !== id));
+    const res = await apiRequest(`/api/announcements/${id}`, { method: "DELETE" });
+    if (res.ok) {
+      setItems((prev) => prev.filter((a) => a._id !== id));
+      setMsg(null);
+    } else {
+      setMsg({ ok: false, text: res.message || "Failed to delete announcement." });
+    }
   }
 
   if (loading) {
@@ -61,6 +68,8 @@ export default function AnnouncementsList({ canManage = false }) {
           </button>
         )}
       </div>
+
+      {msg && !showForm && <div className={`alert ${msg.ok ? "alert-success" : "alert-error"}`} style={{ marginBottom: 16 }}>{msg.text}</div>}
 
       {canManage && showForm && (
         <div className="card" style={{ marginBottom: 20 }}>

@@ -3,10 +3,11 @@ import { getAuthUser } from "@/lib/auth";
 import { requireRole } from "@/lib/permissions";
 import { successResponse, errorResponse } from "@/lib/utils";
 import Announcement from "@/models/Announcement";
+import { withErrorHandling, parseJsonBody } from "@/lib/apiHandler";
 
 const ROLE_AUDIENCE = { teacher: "teachers", student: "students", parent: "parents" };
 
-export async function GET(request) {
+async function getHandler(request) {
   const user = await getAuthUser(request);
   const denied = requireRole(user, []);
   if (denied) return denied;
@@ -18,12 +19,12 @@ export async function GET(request) {
   return successResponse(announcements);
 }
 
-export async function POST(request) {
+async function postHandler(request) {
   const user = await getAuthUser(request);
   const denied = requireRole(user, ["admin"]);
   if (denied) return denied;
 
-  const body = await request.json().catch(() => ({}));
+  const body = await parseJsonBody(request);
   const { title, message, targetRole } = body;
   if (!title || !message) {
     return errorResponse("Title and message are required", 400);
@@ -34,3 +35,6 @@ export async function POST(request) {
   await created.populate("createdBy", "name");
   return successResponse(created, "Announcement posted", { status: 201 });
 }
+
+export const GET = withErrorHandling(getHandler, "api/announcements");
+export const POST = withErrorHandling(postHandler, "api/announcements");

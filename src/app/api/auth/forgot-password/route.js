@@ -3,11 +3,12 @@ import { connectToDatabase } from "@/lib/mongodb";
 import { successResponse, errorResponse } from "@/lib/utils";
 import User from "@/models/User";
 import PasswordResetToken from "@/models/PasswordResetToken";
+import { withErrorHandling, parseJsonBody } from "@/lib/apiHandler";
 
 const TOKEN_TTL_MS = 60 * 60 * 1000; // 1 hour
 
-export async function POST(request) {
-  const body = await request.json().catch(() => ({}));
+async function postHandler(request) {
+  const body = await parseJsonBody(request);
   const { email } = body;
 
   if (!email) {
@@ -34,3 +35,5 @@ export async function POST(request) {
 
   return successResponse(null, "If that email is registered, a reset link has been sent.");
 }
+
+export const POST = withErrorHandling(postHandler, "api/auth/forgot-password");

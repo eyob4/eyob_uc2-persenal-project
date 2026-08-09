@@ -2,9 +2,10 @@ import { connectToDatabase } from "@/lib/mongodb";
 import { successResponse, errorResponse } from "@/lib/utils";
 import { createRoleProfile } from "@/lib/profiles";
 import User from "@/models/User";
+import { withErrorHandling, parseJsonBody } from "@/lib/apiHandler";
 
-export async function POST(request) {
-  const body = await request.json().catch(() => ({}));
+async function postHandler(request) {
+  const body = await parseJsonBody(request);
   const { name, email, password, role = "student" } = body;
 
   if (!name || !email || !password) {
@@ -27,3 +28,5 @@ export async function POST(request) {
     { status: 201 }
   );
 }
+
+export const POST = withErrorHandling(postHandler, "api/auth/register");

@@ -3,24 +3,25 @@ import { getAuthUser } from "@/lib/auth";
 import { requireRole } from "@/lib/permissions";
 import { successResponse, errorResponse } from "@/lib/utils";
 import Subject from "@/models/Subject";
+import { withErrorHandling, parseJsonBody } from "@/lib/apiHandler";
 
-export async function PUT(request, { params }) {
+async function putHandler(request, { params }) {
   const user = await getAuthUser(request);
   const denied = requireRole(user, ["admin"]);
   if (denied) return denied;
 
   const { id } = await params;
-  const body = await request.json().catch(() => ({}));
+  const body = await parseJsonBody(request);
 
   await connectToDatabase();
-  const updated = await Subject.findByIdAndUpdate(id, body, { new: true });
+  const updated = await Subject.findByIdAndUpdate(id, body, { new: true, runValidators: true });
   if (!updated) {
     return errorResponse("Subject not found", 404);
   }
   return successResponse(updated, "Subject updated");
 }
 
-export async function DELETE(request, { params }) {
+async function deleteHandler(request, { params }) {
   const user = await getAuthUser(request);
   const denied = requireRole(user, ["admin"]);
   if (denied) return denied;
@@ -34,3 +35,6 @@ export async function DELETE(request, { params }) {
   }
   return successResponse(null, "Subject removed");
 }
+
+export const PUT = withErrorHandling(putHandler, "api/subjects/[id]");
+export const DELETE = withErrorHandling(deleteHandler, "api/subjects/[id]");
