@@ -5,7 +5,9 @@ import Teacher from "@/models/Teacher";
 import Parent from "@/models/Parent";
 
 export async function ensureDemoUsers() {
-  if (process.env.NODE_ENV === "production") {
+  // Demo accounts use well-known passwords, so they must never be created
+  // anywhere but a local development database.
+  if (process.env.NODE_ENV !== "development") {
     return;
   }
 

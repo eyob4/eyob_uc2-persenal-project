@@ -2,6 +2,7 @@ import { connectToDatabase } from "@/lib/mongodb";
 import { getAuthUser } from "@/lib/auth";
 import { requireRole } from "@/lib/permissions";
 import { successResponse, errorResponse } from "@/lib/utils";
+import { asObjectId } from "@/lib/validation";
 import Student from "@/models/Student";
 
 export async function GET(request) {
@@ -33,9 +34,10 @@ export async function POST(request) {
   if (denied) return denied;
 
   const body = await request.json().catch(() => ({}));
-  const { userId, rollNumber, classId, parentId, dateOfBirth, gender, address, admissionDate } = body;
+  const { rollNumber, classId, parentId, dateOfBirth, gender, address, admissionDate } = body;
+  const userId = asObjectId(body.userId);
   if (!userId) {
-    return errorResponse("userId is required", 400);
+    return errorResponse("A valid userId is required", 400);
   }
 
   await connectToDatabase();

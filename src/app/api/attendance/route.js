@@ -2,6 +2,7 @@ import { connectToDatabase } from "@/lib/mongodb";
 import { getAuthUser } from "@/lib/auth";
 import { requireRole, ownsChild } from "@/lib/permissions";
 import { successResponse, errorResponse } from "@/lib/utils";
+import { asObjectId } from "@/lib/validation";
 import Attendance from "@/models/Attendance";
 import Student from "@/models/Student";
 import Parent from "@/models/Parent";
@@ -12,7 +13,11 @@ export async function GET(request) {
   const denied = requireRole(user, []);
   if (denied) return denied;
 
-  const studentId = request.nextUrl.searchParams.get("studentId");
+  const rawStudentId = request.nextUrl.searchParams.get("studentId");
+  const studentId = asObjectId(rawStudentId);
+  if (rawStudentId && !studentId) {
+    return errorResponse("Invalid studentId", 400);
+  }
 
   await connectToDatabase();
 
@@ -50,7 +55,8 @@ export async function POST(request) {
   if (denied) return denied;
 
   const body = await request.json().catch(() => ({}));
-  const { studentId, classId, date, status } = body;
+  const { classId, date, status } = body;
+  const studentId = asObjectId(body.studentId);
   if (!studentId || !date) {
     return errorResponse("studentId and date are required", 400);
   }
