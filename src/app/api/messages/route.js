@@ -2,14 +2,21 @@ import { connectToDatabase } from "@/lib/mongodb";
 import { getAuthUser } from "@/lib/auth";
 import { requireRole } from "@/lib/permissions";
 import { successResponse, errorResponse } from "@/lib/utils";
+import { asObjectId, asString } from "@/lib/validation";
 import Message from "@/models/Message";
+import User from "@/models/User";
 
 export async function GET(request) {
   const user = await getAuthUser(request);
   const denied = requireRole(user, []);
   if (denied) return denied;
 
-  const withUserId = request.nextUrl.searchParams.get("with");
+  const rawWith = request.nextUrl.searchParams.get("with");
+  const withUserId = asObjectId(rawWith);
+  if (rawWith && !withUserId) {
+    return errorResponse("Invalid user id", 400);
+  }
+
   await connectToDatabase();
 
   const query = withUserId
@@ -39,12 +46,19 @@ export async function POST(request) {
   if (denied) return denied;
 
   const body = await request.json().catch(() => ({}));
-  const { receiverId, content } = body;
+  const receiverId = asObjectId(body.receiverId);
+  const content = asString(body.content);
   if (!receiverId || !content) {
     return errorResponse("receiverId and content are required", 400);
   }
 
   await connectToDatabase();
+
+  const receiver = await User.findById(receiverId).select("_id isActive");
+  if (!receiver || receiver.isActive === false) {
+    return errorResponse("Recipient not found", 404);
+  }
+
   const created = await Message.create({ senderId: user._id, receiverId, content });
   await created.populate("senderId", "name role");
   await created.populate("receiverId", "name role");

@@ -2,7 +2,10 @@ import { connectToDatabase } from "@/lib/mongodb";
 import { getAuthUser } from "@/lib/auth";
 import { requireRole } from "@/lib/permissions";
 import { successResponse, errorResponse } from "@/lib/utils";
+import { pickFields } from "@/lib/validation";
 import Class from "@/models/Class";
+
+const UPDATABLE_FIELDS = ["name", "classTeacherId", "students", "subjects"];
 
 export async function PUT(request, { params }) {
   const user = await getAuthUser(request);
@@ -13,7 +16,7 @@ export async function PUT(request, { params }) {
   const body = await request.json().catch(() => ({}));
 
   await connectToDatabase();
-  const updated = await Class.findByIdAndUpdate(id, body, { new: true });
+  const updated = await Class.findByIdAndUpdate(id, pickFields(body, UPDATABLE_FIELDS), { new: true });
   if (!updated) {
     return errorResponse("Class not found", 404);
   }
