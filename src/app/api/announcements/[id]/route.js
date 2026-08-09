@@ -3,8 +3,9 @@ import { getAuthUser } from "@/lib/auth";
 import { requireRole } from "@/lib/permissions";
 import { successResponse, errorResponse } from "@/lib/utils";
 import Announcement from "@/models/Announcement";
+import { withErrorHandling } from "@/lib/apiHandler";
 
-export async function DELETE(request, { params }) {
+async function deleteHandler(request, { params }) {
   const user = await getAuthUser(request);
   const denied = requireRole(user, ["admin"]);
   if (denied) return denied;
@@ -17,3 +18,5 @@ export async function DELETE(request, { params }) {
   }
   return successResponse(null, "Announcement removed");
 }
+
+export const DELETE = withErrorHandling(deleteHandler, "api/announcements/[id]");

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { apiFetch } from "../../../lib/api";
+import { apiRequest } from "../../../lib/api";
 
 const EMPTY_NEW  = { name: "", email: "", password: "" };
 const EMPTY_EDIT = { rollNumber: "", classId: "", parentId: "", dateOfBirth: "", gender: "", address: "", admissionDate: "" };
@@ -23,13 +23,16 @@ export default function AdminStudentsPage() {
   }, []);
 
   async function loadAll() {
-    const [sRes, cRes, pRes] = await Promise.all([apiFetch("/api/students"), apiFetch("/api/classes"), apiFetch("/api/parents")]);
-    const sJson = await sRes?.json();
-    const cJson = await cRes?.json();
-    const pJson = await pRes?.json();
-    if (sRes?.ok) setStudents(sJson.data);
-    if (cRes?.ok) setClasses(cJson.data);
-    if (pRes?.ok) setParents(pJson.data);
+    const [studentsRes, classesRes, parentsRes] = await Promise.all([
+      apiRequest("/api/students"),
+      apiRequest("/api/classes"),
+      apiRequest("/api/parents"),
+    ]);
+    const failed = [studentsRes, classesRes, parentsRes].find((r) => !r.ok);
+    if (failed) setMsg({ ok: false, text: failed.message });
+    if (studentsRes.ok) setStudents(studentsRes.data || []);
+    if (classesRes.ok) setClasses(classesRes.data || []);
+    if (parentsRes.ok) setParents(parentsRes.data || []);
     setLoading(false);
   }
 
@@ -39,15 +42,14 @@ export default function AdminStudentsPage() {
   async function handleCreate(e) {
     e.preventDefault();
     setSaving(true); setMsg(null);
-    const res  = await apiFetch("/api/users", { method: "POST", body: JSON.stringify({ ...newForm, role: "student" }) });
-    const json = await res?.json();
+    const res = await apiRequest("/api/users", { method: "POST", body: JSON.stringify({ ...newForm, role: "student" }) });
     setSaving(false);
-    if (res?.ok) {
+    if (res.ok) {
       setMsg({ ok: true, text: `Student account "${newForm.name}" created.` });
       setNewForm(EMPTY_NEW); setMode(null);
       loadAll();
     } else {
-      setMsg({ ok: false, text: json?.message || "Failed." });
+      setMsg({ ok: false, text: res.message || "Failed to create student." });
     }
   }
 
@@ -69,22 +71,26 @@ export default function AdminStudentsPage() {
   async function handleEdit(e) {
     e.preventDefault();
     setSaving(true); setMsg(null);
-    const res  = await apiFetch(`/api/students/${editId}`, { method: "PUT", body: JSON.stringify(editForm) });
-    const json = await res?.json();
+    const res = await apiRequest(`/api/students/${editId}`, { method: "PUT", body: JSON.stringify(editForm) });
     setSaving(false);
-    if (res?.ok) {
+    if (res.ok) {
       setMsg({ ok: true, text: "Student updated." });
       setMode(null); setEditId(null);
       loadAll();
     } else {
-      setMsg({ ok: false, text: json?.message || "Failed." });
+      setMsg({ ok: false, text: res.message || "Failed to update student." });
     }
   }
 
   async function handleDelete(id) {
     if (!confirm("Delete this student profile?")) return;
-    const res = await apiFetch(`/api/students/${id}`, { method: "DELETE" });
-    if (res?.ok) { setStudents((s) => s.filter((x) => x._id !== id)); setMsg({ ok: true, text: "Student profile deleted." }); }
+    const res = await apiRequest(`/api/students/${id}`, { method: "DELETE" });
+    if (res.ok) {
+      setStudents((s) => s.filter((x) => x._id !== id));
+      setMsg({ ok: true, text: "Student profile deleted." });
+    } else {
+      setMsg({ ok: false, text: res.message || "Failed to delete student profile." });
+    }
   }
 
   if (loading) return <Spinner />;

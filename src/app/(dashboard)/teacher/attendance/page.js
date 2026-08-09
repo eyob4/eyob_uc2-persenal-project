@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { apiFetch } from "../../../lib/api";
+import { apiRequest } from "../../../lib/api";
 
 export default function TeacherAttendancePage() {
   const [students, setStudents] = useState([]);
@@ -14,35 +14,41 @@ export default function TeacherAttendancePage() {
   const [saving, setSaving]     = useState(false);
 
   useEffect(() => {
-    apiFetch("/api/students").then(async (res) => {
-      const json = await res?.json();
-      if (res?.ok) setStudents(json.data);
+    apiRequest("/api/students").then((res) => {
+      if (res.ok) {
+        setStudents(res.data || []);
+      } else {
+        setMsg({ ok: false, text: res.message });
+      }
       setLoading(false);
     });
   }, []);
 
   async function selectStudent(s) {
     setSelected(s); setMsg(null); setRecordsLoading(true);
-    const res  = await apiFetch(`/api/attendance?studentId=${s._id}`);
-    const json = await res?.json();
-    if (res?.ok) setRecords(json.data);
+    const res = await apiRequest(`/api/attendance?studentId=${s._id}`);
+    if (res.ok) {
+      setRecords(res.data || []);
+    } else {
+      setRecords([]);
+      setMsg({ ok: false, text: res.message });
+    }
     setRecordsLoading(false);
   }
 
   async function handleSubmit(e) {
     e.preventDefault();
     setSaving(true); setMsg(null);
-    const res = await apiFetch("/api/attendance", {
+    const res = await apiRequest("/api/attendance", {
       method: "POST",
       body: JSON.stringify({ studentId: selected._id, classId: selected.classId?._id, ...form }),
     });
-    const json = await res?.json();
     setSaving(false);
-    if (res?.ok) {
-      setRecords((prev) => [json.data, ...prev]);
+    if (res.ok) {
+      setRecords((prev) => [res.data, ...prev]);
       setMsg({ ok: true, text: "Attendance recorded." });
     } else {
-      setMsg({ ok: false, text: json?.message || "Failed to record attendance." });
+      setMsg({ ok: false, text: res.message || "Failed to record attendance." });
     }
   }
 
@@ -62,6 +68,8 @@ export default function TeacherAttendancePage() {
         <h1 className="page-title">Attendance</h1>
         <p className="page-sub">Mark and review student attendance</p>
       </div>
+
+      {msg && !selected && <div className={`alert ${msg.ok ? "alert-success" : "alert-error"}`} style={{ marginBottom: 16 }}>{msg.text}</div>}
 
       <div style={{ display: "grid", gridTemplateColumns: "220px 1fr", gap: 20, alignItems: "start" }}>
         {/* Student list */}

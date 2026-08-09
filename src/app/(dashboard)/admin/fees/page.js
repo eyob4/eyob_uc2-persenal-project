@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { apiFetch } from "../../../lib/api";
+import { apiRequest } from "../../../lib/api";
 
 const EMPTY = { amount: "", dueDate: "", status: "unpaid", receiptNo: "" };
 
@@ -16,18 +16,25 @@ export default function AdminFeesPage() {
   const [saving, setSaving]     = useState(false);
 
   useEffect(() => {
-    apiFetch("/api/students").then(async (res) => {
-      const json = await res?.json();
-      if (res?.ok) setStudents(json.data);
+    apiRequest("/api/students").then((res) => {
+      if (res.ok) {
+        setStudents(res.data || []);
+      } else {
+        setMsg({ ok: false, text: res.message });
+      }
       setLoading(false);
     });
   }, []);
 
   async function selectStudent(s) {
     setSelected(s); setMsg(null); setFeesLoading(true);
-    const res  = await apiFetch(`/api/fees?studentId=${s._id}`);
-    const json = await res?.json();
-    if (res?.ok) setFees(json.data);
+    const res = await apiRequest(`/api/fees?studentId=${s._id}`);
+    if (res.ok) {
+      setFees(res.data || []);
+    } else {
+      setFees([]);
+      setMsg({ ok: false, text: res.message });
+    }
     setFeesLoading(false);
   }
 
@@ -36,28 +43,30 @@ export default function AdminFeesPage() {
   async function handleSubmit(e) {
     e.preventDefault();
     setSaving(true); setMsg(null);
-    const res  = await apiFetch("/api/fees", {
+    const res = await apiRequest("/api/fees", {
       method: "POST",
       body: JSON.stringify({ ...form, studentId: selected._id, amount: Number(form.amount) }),
     });
-    const json = await res?.json();
     setSaving(false);
-    if (res?.ok) {
-      setFees((prev) => [json.data, ...prev]);
+    if (res.ok) {
+      setFees((prev) => [res.data, ...prev]);
       setMsg({ ok: true, text: "Fee created." });
       setForm(EMPTY);
     } else {
-      setMsg({ ok: false, text: json?.message || "Failed." });
+      setMsg({ ok: false, text: res.message || "Failed to create fee." });
     }
   }
 
   async function markPaid(fee) {
-    const res  = await apiFetch(`/api/fees/${fee._id}`, {
+    const res = await apiRequest(`/api/fees/${fee._id}`, {
       method: "PUT",
       body: JSON.stringify({ status: "paid", paymentDate: new Date().toISOString().slice(0, 10) }),
     });
-    const json = await res?.json();
-    if (res?.ok) setFees((prev) => prev.map((f) => (f._id === fee._id ? json.data : f)));
+    if (res.ok) {
+      setFees((prev) => prev.map((f) => (f._id === fee._id ? res.data : f)));
+    } else {
+      setMsg({ ok: false, text: res.message || "Failed to mark fee as paid." });
+    }
   }
 
   const statusBadge = (s) => s === "paid" ? "badge-green" : s === "overdue" ? "badge-red" : "badge-yellow";
@@ -70,6 +79,8 @@ export default function AdminFeesPage() {
         <h1 className="page-title">Fees</h1>
         <p className="page-sub">Manage student fee records</p>
       </div>
+
+      {msg && !selected && <div className={`alert ${msg.ok ? "alert-success" : "alert-error"}`} style={{ marginBottom: 16 }}>{msg.text}</div>}
 
       <div style={{ display: "grid", gridTemplateColumns: "220px 1fr", gap: 20, alignItems: "start" }}>
         <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>

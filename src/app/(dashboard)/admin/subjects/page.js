@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { apiFetch } from "../../../lib/api";
+import { apiRequest } from "../../../lib/api";
 
 const EMPTY = { name: "", code: "", classId: "" };
 
@@ -15,11 +15,11 @@ export default function AdminSubjectsPage() {
   const [showForm, setShowForm] = useState(false);
 
   useEffect(() => {
-    Promise.all([apiFetch("/api/subjects"), apiFetch("/api/classes")]).then(async ([sRes, cRes]) => {
-      const sJson = await sRes?.json();
-      const cJson = await cRes?.json();
-      if (sRes?.ok) setSubjects(sJson.data);
-      if (cRes?.ok) setClasses(cJson.data);
+    Promise.all([apiRequest("/api/subjects"), apiRequest("/api/classes")]).then(([subjectsRes, classesRes]) => {
+      const failed = [subjectsRes, classesRes].find((r) => !r.ok);
+      if (failed) setMsg({ ok: false, text: failed.message });
+      if (subjectsRes.ok) setSubjects(subjectsRes.data || []);
+      if (classesRes.ok) setClasses(classesRes.data || []);
       setLoading(false);
     });
   }, []);
@@ -27,33 +27,40 @@ export default function AdminSubjectsPage() {
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
 
   async function loadSubjects() {
-    const res  = await apiFetch("/api/subjects");
-    const json = await res?.json();
-    if (res?.ok) setSubjects(json.data);
+    const res = await apiRequest("/api/subjects");
+    if (res.ok) {
+      setSubjects(res.data || []);
+    } else {
+      setMsg({ ok: false, text: res.message });
+    }
   }
 
   async function handleSubmit(e) {
     e.preventDefault();
     setSaving(true); setMsg(null);
-    const res  = await apiFetch("/api/subjects", {
+    const res = await apiRequest("/api/subjects", {
       method: "POST",
       body: JSON.stringify({ ...form, classId: form.classId || undefined }),
     });
-    const json = await res?.json();
     setSaving(false);
-    if (res?.ok) {
+    if (res.ok) {
       setMsg({ ok: true, text: `Subject "${form.name}" created.` });
       setForm(EMPTY); setShowForm(false);
       loadSubjects();
     } else {
-      setMsg({ ok: false, text: json?.message || "Failed." });
+      setMsg({ ok: false, text: res.message || "Failed to create subject." });
     }
   }
 
   async function handleDelete(id) {
     if (!confirm("Delete this subject?")) return;
-    const res = await apiFetch(`/api/subjects/${id}`, { method: "DELETE" });
-    if (res?.ok) { setSubjects((s) => s.filter((x) => x._id !== id)); setMsg({ ok: true, text: "Subject deleted." }); }
+    const res = await apiRequest(`/api/subjects/${id}`, { method: "DELETE" });
+    if (res.ok) {
+      setSubjects((s) => s.filter((x) => x._id !== id));
+      setMsg({ ok: true, text: "Subject deleted." });
+    } else {
+      setMsg({ ok: false, text: res.message || "Failed to delete subject." });
+    }
   }
 
   if (loading) return <Spinner />;

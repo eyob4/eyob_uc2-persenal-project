@@ -1,16 +1,20 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { apiFetch } from "../../../lib/api";
+import { apiRequest } from "../../../lib/api";
 
 export default function StudentGradesPage() {
   const [grades, setGrades]   = useState([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError]     = useState("");
 
   useEffect(() => {
-    apiFetch("/api/grades").then(async (res) => {
-      const json = await res?.json();
-      if (res?.ok) setGrades(json.data);
+    apiRequest("/api/grades").then((res) => {
+      if (res.ok) {
+        setGrades(res.data || []);
+      } else {
+        setError(res.message);
+      }
       setLoading(false);
     });
   }, []);
@@ -36,6 +40,8 @@ export default function StudentGradesPage() {
           </div>
         )}
       </div>
+
+      {error && <div className="alert alert-error" style={{ marginBottom: 16 }}>{error}</div>}
 
       <div className="table-wrap">
         {grades.length === 0

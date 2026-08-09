@@ -1,16 +1,20 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { apiFetch } from "../../../lib/api";
+import { apiRequest } from "../../../lib/api";
 
 export default function ParentFeesPage() {
   const [fees, setFees]       = useState([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError]     = useState("");
 
   useEffect(() => {
-    apiFetch("/api/fees").then(async (res) => {
-      const json = await res?.json();
-      if (res?.ok) setFees(json.data);
+    apiRequest("/api/fees").then((res) => {
+      if (res.ok) {
+        setFees(res.data || []);
+      } else {
+        setError(res.message);
+      }
       setLoading(false);
     });
   }, []);
@@ -34,6 +38,8 @@ export default function ParentFeesPage() {
           </div>
         )}
       </div>
+
+      {error && <div className="alert alert-error" style={{ marginBottom: 16 }}>{error}</div>}
 
       <div className="table-wrap">
         {fees.length === 0

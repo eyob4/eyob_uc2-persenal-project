@@ -6,8 +6,9 @@ import Attendance from "@/models/Attendance";
 import Student from "@/models/Student";
 import Parent from "@/models/Parent";
 import Teacher from "@/models/Teacher";
+import { withErrorHandling, parseJsonBody } from "@/lib/apiHandler";
 
-export async function GET(request) {
+async function getHandler(request) {
   const user = await getAuthUser(request);
   const denied = requireRole(user, []);
   if (denied) return denied;
@@ -44,12 +45,12 @@ export async function GET(request) {
   return successResponse(records);
 }
 
-export async function POST(request) {
+async function postHandler(request) {
   const user = await getAuthUser(request);
   const denied = requireRole(user, ["teacher", "admin"]);
   if (denied) return denied;
 
-  const body = await request.json().catch(() => ({}));
+  const body = await parseJsonBody(request);
   const { studentId, classId, date, status } = body;
   if (!studentId || !date) {
     return errorResponse("studentId and date are required", 400);
@@ -60,9 +61,15 @@ export async function POST(request) {
   let markedBy;
   if (user.role === "teacher") {
     const teacher = await Teacher.findOne({ userId: user._id });
-    markedBy = teacher?._id;
+    if (!teacher) {
+      return errorResponse("No teacher profile is linked to your account", 404);
+    }
+    markedBy = teacher._id;
   }
 
   const created = await Attendance.create({ studentId, classId: classId || undefined, date, status, markedBy });
   return successResponse(created, "Attendance recorded", { status: 201 });
 }
+
+export const GET = withErrorHandling(getHandler, "api/attendance");
+export const POST = withErrorHandling(postHandler, "api/attendance");

@@ -4,9 +4,10 @@ import { successResponse, errorResponse } from "@/lib/utils";
 import { signToken, AUTH_COOKIE, COOKIE_MAX_AGE } from "@/lib/jwt";
 import { ensureDemoUsers } from "@/lib/seed";
 import User from "@/models/User";
+import { withErrorHandling, parseJsonBody } from "@/lib/apiHandler";
 
-export async function POST(request) {
-  const body = await request.json().catch(() => ({}));
+async function postHandler(request) {
+  const body = await parseJsonBody(request);
   const { email, password } = body;
 
   if (!email || !password) {
@@ -43,3 +44,5 @@ export async function POST(request) {
 
   return res;
 }
+
+export const POST = withErrorHandling(postHandler, "api/auth/login");

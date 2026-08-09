@@ -1,26 +1,28 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { apiFetch } from "../../lib/api";
+import { apiRequest } from "../../lib/api";
 
 export default function StudentDashboard() {
   const [profile, setProfile]   = useState(null);
   const [grades, setGrades]     = useState([]);
   const [tab, setTab]           = useState("profile");
   const [loading, setLoading]   = useState(true);
+  const [error, setError]       = useState("");
 
   useEffect(() => {
-    Promise.all([apiFetch("/api/students"), apiFetch("/api/grades")])
-      .then(async ([pRes, gRes]) => {
-        const pJson = await pRes?.json();
-        const gJson = await gRes?.json();
-        if (pRes?.ok) setProfile(pJson.data[0] || null);
-        if (gRes?.ok) setGrades(gJson.data);
+    Promise.all([apiRequest("/api/students"), apiRequest("/api/grades")])
+      .then(([profileRes, gradesRes]) => {
+        const failed = [profileRes, gradesRes].find((r) => !r.ok);
+        if (failed) setError(failed.message);
+        if (profileRes.ok) setProfile(profileRes.data?.[0] || null);
+        if (gradesRes.ok) setGrades(gradesRes.data || []);
         setLoading(false);
       });
   }, []);
 
   if (loading) return <Spinner />;
+  if (error && !profile) return <div className="alert alert-error">{error}</div>;
   if (!profile) return <div className="alert alert-error">Profile not found. Ask your admin to complete your student profile.</div>;
 
   const avgPct = grades.length
@@ -30,6 +32,8 @@ export default function StudentDashboard() {
 
   return (
     <div style={{ maxWidth: 760 }}>
+      {error && <div className="alert alert-error" style={{ marginBottom: 16 }}>{error}</div>}
+
       {/* Profile header */}
       <div className="card" style={{ display: "flex", alignItems: "center", gap: 16, marginBottom: 20 }}>
         <div style={{ width: 52, height: 52, borderRadius: 14, background: "rgba(16,185,129,0.15)", color: "#10b981", display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 700, fontSize: 22, flexShrink: 0 }}>

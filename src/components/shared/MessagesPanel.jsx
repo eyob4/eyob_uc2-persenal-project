@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, useRef } from "react";
-import { apiFetch } from "@/app/lib/api";
+import { apiRequest } from "@/app/lib/api";
 
 export default function MessagesPanel({ recipients, currentUserId }) {
   const [selected, setSelected] = useState(null);
@@ -9,6 +9,7 @@ export default function MessagesPanel({ recipients, currentUserId }) {
   const [loading, setLoading]   = useState(false);
   const [text, setText]         = useState("");
   const [sending, setSending]   = useState(false);
+  const [error, setError]       = useState("");
   const bottomRef = useRef(null);
 
   useEffect(() => {
@@ -16,23 +17,28 @@ export default function MessagesPanel({ recipients, currentUserId }) {
   }, [thread]);
 
   async function selectRecipient(r) {
-    setSelected(r); setLoading(true);
-    const res  = await apiFetch(`/api/messages?with=${r.id}`);
-    const json = await res?.json();
-    if (res?.ok) setThread(json.data);
+    setSelected(r); setLoading(true); setError("");
+    const res = await apiRequest(`/api/messages?with=${r.id}`);
+    if (res.ok) {
+      setThread(res.data || []);
+    } else {
+      setThread([]);
+      setError(res.message);
+    }
     setLoading(false);
   }
 
   async function handleSend(e) {
     e.preventDefault();
     if (!text.trim()) return;
-    setSending(true);
-    const res  = await apiFetch("/api/messages", { method: "POST", body: JSON.stringify({ receiverId: selected.id, content: text }) });
-    const json = await res?.json();
+    setSending(true); setError("");
+    const res = await apiRequest("/api/messages", { method: "POST", body: JSON.stringify({ receiverId: selected.id, content: text }) });
     setSending(false);
-    if (res?.ok) {
-      setThread((prev) => [...prev, json.data]);
+    if (res.ok) {
+      setThread((prev) => [...prev, res.data]);
       setText("");
+    } else {
+      setError(res.message || "Failed to send message.");
     }
   }
 
@@ -94,6 +100,7 @@ export default function MessagesPanel({ recipients, currentUserId }) {
               }
               <div ref={bottomRef} />
             </div>
+            {error && <div className="alert alert-error" style={{ margin: "0 12px 12px" }}>{error}</div>}
             <form onSubmit={handleSend} style={{ display: "flex", gap: 8, padding: 12, borderTop: "1px solid var(--border)" }}>
               <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Type a message…" className="input" style={{ flex: 1 }} />
               <button type="submit" disabled={sending} className="btn btn-primary" style={{ padding: "8px 18px" }}>Send</button>

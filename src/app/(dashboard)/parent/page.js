@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { apiFetch } from "../../lib/api";
+import { apiRequest } from "../../lib/api";
 
 export default function ParentDashboard() {
   const [children, setChildren]       = useState([]);
@@ -11,25 +11,29 @@ export default function ParentDashboard() {
   const [attendance, setAttendance]   = useState([]);
   const [loading, setLoading]         = useState(true);
   const [detailLoading, setDetail]    = useState(false);
+  const [error, setError]             = useState("");
 
   useEffect(() => {
-    apiFetch("/api/parents").then(async (res) => {
-      const json = await res?.json();
-      if (res?.ok) setChildren(json.data?.children || []);
+    apiRequest("/api/parents").then((res) => {
+      if (res.ok) {
+        setChildren(res.data?.children || []);
+      } else {
+        setError(res.message);
+      }
       setLoading(false);
     });
   }, []);
 
   async function selectChild(child) {
-    setSelected(child); setDetail(true);
-    const [gRes, aRes] = await Promise.all([
-      apiFetch(`/api/grades?studentId=${child._id}`),
-      apiFetch(`/api/attendance?studentId=${child._id}`),
+    setSelected(child); setDetail(true); setError("");
+    const [gradesRes, attendanceRes] = await Promise.all([
+      apiRequest(`/api/grades?studentId=${child._id}`),
+      apiRequest(`/api/attendance?studentId=${child._id}`),
     ]);
-    const gJson = await gRes?.json();
-    const aJson = await aRes?.json();
-    if (gRes?.ok) setGrades(gJson.data);
-    if (aRes?.ok) setAttendance(aJson.data);
+    const failed = [gradesRes, attendanceRes].find((r) => !r.ok);
+    if (failed) setError(failed.message);
+    setGrades(gradesRes.ok ? gradesRes.data || [] : []);
+    setAttendance(attendanceRes.ok ? attendanceRes.data || [] : []);
     setDetail(false);
   }
 
@@ -46,6 +50,8 @@ export default function ParentDashboard() {
         <h1 className="page-title">Parent Dashboard</h1>
         <p className="page-sub">Monitor your children's academic progress</p>
       </div>
+
+      {error && <div className="alert alert-error" style={{ marginBottom: 16 }}>{error}</div>}
 
       {children.length === 0 ? (
         <div className="card"><p style={{ color: "var(--text-2)", fontSize: 13 }}>No children linked to your account. Contact the admin.</p></div>

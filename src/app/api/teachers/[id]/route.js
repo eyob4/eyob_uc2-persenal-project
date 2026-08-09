@@ -3,21 +3,22 @@ import { getAuthUser } from "@/lib/auth";
 import { requireRole } from "@/lib/permissions";
 import { successResponse, errorResponse } from "@/lib/utils";
 import Teacher from "@/models/Teacher";
+import { withErrorHandling, parseJsonBody } from "@/lib/apiHandler";
 
-export async function PUT(request, { params }) {
+async function putHandler(request, { params }) {
   const user = await getAuthUser(request);
   const denied = requireRole(user, ["admin"]);
   if (denied) return denied;
 
   const { id } = await params;
-  const body = await request.json().catch(() => ({}));
+  const body = await parseJsonBody(request);
   const { qualification, joiningDate } = body;
 
   await connectToDatabase();
   const updated = await Teacher.findByIdAndUpdate(
     id,
     { qualification, joiningDate: joiningDate || undefined },
-    { new: true }
+    { new: true, runValidators: true }
   ).populate("userId", "name email");
 
   if (!updated) {
@@ -26,7 +27,7 @@ export async function PUT(request, { params }) {
   return successResponse(updated, "Teacher updated");
 }
 
-export async function DELETE(request, { params }) {
+async function deleteHandler(request, { params }) {
   const user = await getAuthUser(request);
   const denied = requireRole(user, ["admin"]);
   if (denied) return denied;
@@ -39,3 +40,6 @@ export async function DELETE(request, { params }) {
   }
   return successResponse(null, "Teacher removed");
 }
+
+export const PUT = withErrorHandling(putHandler, "api/teachers/[id]");
+export const DELETE = withErrorHandling(deleteHandler, "api/teachers/[id]");

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { apiFetch } from "../../../lib/api";
+import { apiRequest } from "../../../lib/api";
 
 const EMPTY_NEW  = { name: "", email: "", password: "" };
 const EMPTY_EDIT = { qualification: "", joiningDate: "" };
@@ -21,9 +21,12 @@ export default function AdminTeachersPage() {
   }, []);
 
   async function loadTeachers() {
-    const res  = await apiFetch("/api/teachers");
-    const json = await res?.json();
-    if (res?.ok) setTeachers(json.data);
+    const res = await apiRequest("/api/teachers");
+    if (res.ok) {
+      setTeachers(res.data || []);
+    } else {
+      setMsg({ ok: false, text: res.message });
+    }
     setLoading(false);
   }
 
@@ -33,15 +36,14 @@ export default function AdminTeachersPage() {
   async function handleCreate(e) {
     e.preventDefault();
     setSaving(true); setMsg(null);
-    const res  = await apiFetch("/api/users", { method: "POST", body: JSON.stringify({ ...newForm, role: "teacher" }) });
-    const json = await res?.json();
+    const res = await apiRequest("/api/users", { method: "POST", body: JSON.stringify({ ...newForm, role: "teacher" }) });
     setSaving(false);
-    if (res?.ok) {
+    if (res.ok) {
       setMsg({ ok: true, text: `Teacher account "${newForm.name}" created.` });
       setNewForm(EMPTY_NEW); setMode(null);
       loadTeachers();
     } else {
-      setMsg({ ok: false, text: json?.message || "Failed." });
+      setMsg({ ok: false, text: res.message || "Failed to create teacher." });
     }
   }
 
@@ -58,22 +60,26 @@ export default function AdminTeachersPage() {
   async function handleEdit(e) {
     e.preventDefault();
     setSaving(true); setMsg(null);
-    const res  = await apiFetch(`/api/teachers/${editId}`, { method: "PUT", body: JSON.stringify(editForm) });
-    const json = await res?.json();
+    const res = await apiRequest(`/api/teachers/${editId}`, { method: "PUT", body: JSON.stringify(editForm) });
     setSaving(false);
-    if (res?.ok) {
+    if (res.ok) {
       setMsg({ ok: true, text: "Teacher updated." });
       setMode(null); setEditId(null);
       loadTeachers();
     } else {
-      setMsg({ ok: false, text: json?.message || "Failed." });
+      setMsg({ ok: false, text: res.message || "Failed to update teacher." });
     }
   }
 
   async function handleDelete(id) {
     if (!confirm("Delete this teacher profile?")) return;
-    const res = await apiFetch(`/api/teachers/${id}`, { method: "DELETE" });
-    if (res?.ok) { setTeachers((t) => t.filter((x) => x._id !== id)); setMsg({ ok: true, text: "Teacher profile deleted." }); }
+    const res = await apiRequest(`/api/teachers/${id}`, { method: "DELETE" });
+    if (res.ok) {
+      setTeachers((t) => t.filter((x) => x._id !== id));
+      setMsg({ ok: true, text: "Teacher profile deleted." });
+    } else {
+      setMsg({ ok: false, text: res.message || "Failed to delete teacher profile." });
+    }
   }
 
   if (loading) return <Spinner />;

@@ -3,9 +3,10 @@ import { connectToDatabase } from "@/lib/mongodb";
 import { successResponse, errorResponse } from "@/lib/utils";
 import User from "@/models/User";
 import PasswordResetToken from "@/models/PasswordResetToken";
+import { withErrorHandling, parseJsonBody } from "@/lib/apiHandler";
 
-export async function POST(request) {
-  const body = await request.json().catch(() => ({}));
+async function postHandler(request) {
+  const body = await parseJsonBody(request);
   const { token, password } = body;
 
   if (!token || !password) {
@@ -32,3 +33,5 @@ export async function POST(request) {
 
   return successResponse(null, "Password updated. You can now log in.");
 }
+
+export const POST = withErrorHandling(postHandler, "api/auth/reset-password");

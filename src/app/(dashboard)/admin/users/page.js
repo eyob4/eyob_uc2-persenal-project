@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { apiFetch } from "../../../lib/api";
+import { apiRequest } from "../../../lib/api";
 
 const ROLE_COLOR = { admin: "#6366f1", teacher: "#8b5cf6", student: "#10b981", parent: "#f59e0b" };
 
@@ -20,9 +20,12 @@ export default function AdminUsersPage() {
   }, []);
 
   async function loadUsers() {
-    const res  = await apiFetch("/api/users");
-    const json = await res?.json();
-    if (res?.ok) setUsers(json.data);
+    const res = await apiRequest("/api/users");
+    if (res.ok) {
+      setUsers(res.data || []);
+    } else {
+      setMsg({ ok: false, text: res.message });
+    }
     setLoading(false);
   }
 
@@ -31,16 +34,15 @@ export default function AdminUsersPage() {
   async function handleCreate(e) {
     e.preventDefault();
     setSaving(true); setMsg(null);
-    const res = await apiFetch("/api/users", { method: "POST", body: JSON.stringify(form) });
-    const data = await res?.json();
+    const res = await apiRequest("/api/users", { method: "POST", body: JSON.stringify(form) });
     setSaving(false);
-    if (res?.ok) {
+    if (res.ok) {
       setMsg({ ok: true, text: `User "${form.name}" created.` });
       setForm(EMPTY);
       setShowForm(false);
       loadUsers();
     } else {
-      setMsg({ ok: false, text: data?.message || "Failed to create user." });
+      setMsg({ ok: false, text: res.message || "Failed to create user." });
     }
   }
 

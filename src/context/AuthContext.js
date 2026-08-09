@@ -1,19 +1,21 @@
 "use client";
 
 import { createContext, useContext, useState, useCallback, useEffect } from "react";
-import { apiFetch } from "@/app/lib/api";
+import { apiRequest } from "@/app/lib/api";
 
 const AuthContext = createContext(null);
 
 export function AuthProvider({ children, initialUser = null }) {
   const [user, setUser] = useState(initialUser);
   const [loading, setLoading] = useState(!initialUser);
+  const [error, setError] = useState("");
 
   const refresh = useCallback(async () => {
     setLoading(true);
-    const res = await apiFetch("/api/auth/me");
-    const json = res ? await res.json().catch(() => null) : null;
-    setUser(json?.success ? json.data : null);
+    const res = await apiRequest("/api/auth/me");
+    setUser(res.ok ? res.data : null);
+    // A failed lookup is reported rather than silently rendering as "signed out".
+    setError(res.ok || res.status === 401 ? "" : res.message);
     setLoading(false);
   }, []);
 
@@ -24,7 +26,7 @@ export function AuthProvider({ children, initialUser = null }) {
   }, [initialUser, refresh]);
 
   return (
-    <AuthContext.Provider value={{ user, loading, refresh }}>
+    <AuthContext.Provider value={{ user, loading, error, refresh }}>
       {children}
     </AuthContext.Provider>
   );
