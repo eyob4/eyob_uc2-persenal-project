@@ -1,4 +1,5 @@
 import { getAuthUser } from "@/lib/auth";
+import { publicUser } from "@/lib/profiles";
 import { successResponse, errorResponse } from "@/lib/utils";
 
 export async function GET(request) {
@@ -6,11 +7,5 @@ export async function GET(request) {
   if (!user) {
     return errorResponse("Unauthorized", 401);
   }
-  return successResponse({
-    id: user._id,
-    name: user.name,
-    email: user.email,
-    role: user.role,
-    avatar: user.avatar,
-  });
+  return successResponse({ ...publicUser(user), avatar: user.avatar });
 }

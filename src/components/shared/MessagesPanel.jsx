@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useState, useRef } from "react";
-import { apiFetch } from "@/app/lib/api";
+import { apiJson } from "@/app/lib/api";
+import EntityList, { DetailPlaceholder } from "@/components/shared/EntityList";
+import PageHeader from "@/components/ui/PageHeader";
 
 export default function MessagesPanel({ recipients, currentUserId }) {
   const [selected, setSelected] = useState(null);
@@ -17,9 +19,8 @@ export default function MessagesPanel({ recipients, currentUserId }) {
 
   async function selectRecipient(r) {
     setSelected(r); setLoading(true);
-    const res  = await apiFetch(`/api/messages?with=${r.id}`);
-    const json = await res?.json();
-    if (res?.ok) setThread(json.data);
+    const { ok, data } = await apiJson(`/api/messages?with=${r.id}`);
+    if (ok) setThread(data);
     setLoading(false);
   }
 
@@ -27,38 +28,26 @@ export default function MessagesPanel({ recipients, currentUserId }) {
     e.preventDefault();
     if (!text.trim()) return;
     setSending(true);
-    const res  = await apiFetch("/api/messages", { method: "POST", body: JSON.stringify({ receiverId: selected.id, content: text }) });
-    const json = await res?.json();
+    const { ok, data } = await apiJson("/api/messages", { method: "POST", body: JSON.stringify({ receiverId: selected.id, content: text }) });
     setSending(false);
-    if (res?.ok) {
-      setThread((prev) => [...prev, json.data]);
+    if (ok) {
+      setThread((prev) => [...prev, data]);
       setText("");
     }
   }
 
   return (
     <div style={{ maxWidth: 900 }}>
-      <div className="page-header">
-        <h1 className="page-title">Messages</h1>
-        <p className="page-sub">Send and receive messages</p>
-      </div>
+      <PageHeader title="Messages" subtitle="Send and receive messages" />
 
       <div style={{ display: "grid", gridTemplateColumns: "220px 1fr", gap: 20, alignItems: "start" }}>
-        <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-          <p style={{ fontSize: 11, fontWeight: 700, color: "var(--text-2)", textTransform: "uppercase", letterSpacing: "0.06em", marginBottom: 4 }}>Contacts</p>
-          {recipients.length === 0 && <p style={{ fontSize: 12, color: "var(--text-2)" }}>No contacts available yet.</p>}
-          {recipients.map((r) => (
-            <button key={r.id} onClick={() => selectRecipient(r)}
-              style={{
-                background: selected?.id === r.id ? "rgba(79,126,248,0.12)" : "var(--surface)",
-                border: `1px solid ${selected?.id === r.id ? "var(--accent)" : "var(--border)"}`,
-                borderRadius: 10, padding: "10px 12px", textAlign: "left", cursor: "pointer", transition: "all 0.12s",
-              }}>
-              <p style={{ fontWeight: 600, fontSize: 13, color: "var(--text)" }}>{r.name}</p>
-              {r.sub && <p style={{ fontSize: 11, color: "var(--text-2)", marginTop: 2 }}>{r.sub}</p>}
-            </button>
-          ))}
-        </div>
+        <EntityList
+          label="Contacts"
+          items={recipients}
+          selectedId={selected?.id}
+          onSelect={selectRecipient}
+          emptyText="No contacts available yet."
+        />
 
         {selected ? (
           <div className="card" style={{ display: "flex", flexDirection: "column", height: 480, padding: 0, overflow: "hidden" }}>
@@ -100,9 +89,7 @@ export default function MessagesPanel({ recipients, currentUserId }) {
             </form>
           </div>
         ) : (
-          <div className="card" style={{ display: "flex", alignItems: "center", justifyContent: "center", minHeight: 200 }}>
-            <p style={{ color: "var(--text-2)", fontSize: 13 }}>← Select a contact to start messaging</p>
-          </div>
+          <DetailPlaceholder>← Select a contact to start messaging</DetailPlaceholder>
         )}
       </div>
     </div>

@@ -1,78 +1,48 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { apiFetch } from "../../../lib/api";
+import { apiJson } from "@/app/lib/api";
+import { useAdminResource } from "@/hooks/useAdminResource";
+import { useFormFields } from "@/hooks/useFormFields";
+import Alert from "@/components/ui/Alert";
+import FormCard, { FormActions, NewButton } from "@/components/ui/FormCard";
+import PageHeader from "@/components/ui/PageHeader";
+import RowActions from "@/components/ui/RowActions";
+import Spinner from "@/components/ui/Spinner";
+import TableWrap from "@/components/ui/TableWrap";
 
 const EMPTY = { name: "", code: "", classId: "" };
 
 export default function AdminSubjectsPage() {
-  const [subjects, setSubjects] = useState([]);
-  const [classes, setClasses]   = useState([]);
-  const [loading, setLoading]   = useState(true);
-  const [form, setForm]         = useState(EMPTY);
-  const [msg, setMsg]           = useState(null);
-  const [saving, setSaving]     = useState(false);
-  const [showForm, setShowForm] = useState(false);
+  const { items: subjects, loading, saving, msg, mode, create, remove, toggleNew } =
+    useAdminResource({ listPath: "/api/subjects", label: "Subject" });
+  const { values: form, set, reset } = useFormFields(EMPTY);
+  const [classes, setClasses] = useState([]);
 
   useEffect(() => {
-    Promise.all([apiFetch("/api/subjects"), apiFetch("/api/classes")]).then(async ([sRes, cRes]) => {
-      const sJson = await sRes?.json();
-      const cJson = await cRes?.json();
-      if (sRes?.ok) setSubjects(sJson.data);
-      if (cRes?.ok) setClasses(cJson.data);
-      setLoading(false);
+    apiJson("/api/classes").then(({ ok, data }) => {
+      if (ok) setClasses(data);
     });
   }, []);
 
-  const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
-
-  async function loadSubjects() {
-    const res  = await apiFetch("/api/subjects");
-    const json = await res?.json();
-    if (res?.ok) setSubjects(json.data);
-  }
-
   async function handleSubmit(e) {
     e.preventDefault();
-    setSaving(true); setMsg(null);
-    const res  = await apiFetch("/api/subjects", {
-      method: "POST",
-      body: JSON.stringify({ ...form, classId: form.classId || undefined }),
-    });
-    const json = await res?.json();
-    setSaving(false);
-    if (res?.ok) {
-      setMsg({ ok: true, text: `Subject "${form.name}" created.` });
-      setForm(EMPTY); setShowForm(false);
-      loadSubjects();
-    } else {
-      setMsg({ ok: false, text: json?.message || "Failed." });
-    }
-  }
-
-  async function handleDelete(id) {
-    if (!confirm("Delete this subject?")) return;
-    const res = await apiFetch(`/api/subjects/${id}`, { method: "DELETE" });
-    if (res?.ok) { setSubjects((s) => s.filter((x) => x._id !== id)); setMsg({ ok: true, text: "Subject deleted." }); }
+    const created = await create({ ...form, classId: form.classId || undefined }, `Subject "${form.name}" created.`);
+    if (created) reset();
   }
 
   if (loading) return <Spinner />;
 
   return (
     <div style={{ maxWidth: 760 }}>
-      <div className="page-header" style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between" }}>
-        <div>
-          <h1 className="page-title">Subjects</h1>
-          <p className="page-sub">{subjects.length} subject{subjects.length !== 1 ? "s" : ""}</p>
-        </div>
-        <button onClick={() => { setShowForm((v) => !v); setForm(EMPTY); setMsg(null); }} className="btn btn-primary" style={{ padding: "8px 16px" }}>
-          {showForm ? "Cancel" : "+ New Subject"}
-        </button>
-      </div>
+      <PageHeader
+        title="Subjects"
+        subtitle={`${subjects.length} subject${subjects.length !== 1 ? "s" : ""}`}
+        action={<NewButton open={mode === "new"} onClick={() => { reset(); toggleNew(); }} label="New Subject" />}
+      />
 
-      {showForm && (
-        <div className="card" style={{ marginBottom: 20 }}>
-          <p style={{ fontWeight: 600, color: "var(--text)", marginBottom: 14, fontSize: 14 }}>Create New Subject</p>
+      {mode === "new" && (
+        <FormCard title="Create New Subject">
           <form onSubmit={handleSubmit} className="form-grid form-grid-2">
             <div>
               <label className="form-label">Name</label>
@@ -89,18 +59,14 @@ export default function AdminSubjectsPage() {
                 {classes.map((c) => <option key={c._id} value={c._id}>{c.name}</option>)}
               </select>
             </div>
-            <div style={{ gridColumn: "1 / -1" }}>
-              <button type="submit" disabled={saving} className="btn btn-primary" style={{ padding: "9px 20px" }}>
-                {saving ? <><span className="spinner" style={{ borderTopColor: "#fff" }} /> Saving…</> : "Create Subject"}
-              </button>
-            </div>
+            <FormActions saving={saving} submitLabel="Create Subject" />
           </form>
-        </div>
+        </FormCard>
       )}
 
-      {msg && <div className={`alert ${msg.ok ? "alert-success" : "alert-error"}`} style={{ marginBottom: 16 }}>{msg.text}</div>}
+      <Alert message={msg} style={{ marginBottom: 16 }} />
 
-      <div className="table-wrap">
+      <TableWrap>
         <table>
           <thead><tr><th>Name</th><th>Code</th><th>Class</th><th></th></tr></thead>
           <tbody>
@@ -109,16 +75,12 @@ export default function AdminSubjectsPage() {
                 <td style={{ fontWeight: 500 }}>{s.name}</td>
                 <td className="td-muted">{s.code}</td>
                 <td className="td-muted">{s.classId?.name || "—"}</td>
-                <td><button onClick={() => handleDelete(s._id)} className="btn btn-danger" style={{ padding: "4px 10px", fontSize: 12 }}>Delete</button></td>
+                <td><RowActions onDelete={() => remove(s._id, { confirmText: "Delete this subject?", successText: "Subject deleted." })} /></td>
               </tr>
             ))}
           </tbody>
         </table>
-      </div>
+      </TableWrap>
     </div>
   );
-}
-
-function Spinner() {
-  return <div style={{ display: "flex", alignItems: "center", gap: 8, color: "var(--text-2)" }}><span className="spinner" /> Loading…</div>;
 }

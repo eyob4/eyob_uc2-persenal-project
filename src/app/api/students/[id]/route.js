@@ -1,20 +1,11 @@
-import { connectToDatabase } from "@/lib/mongodb";
-import { getAuthUser } from "@/lib/auth";
-import { requireRole } from "@/lib/permissions";
+import { withAuth, withStudentDetails, deleteById } from "@/lib/route";
 import { successResponse, errorResponse } from "@/lib/utils";
 import Student from "@/models/Student";
 import Parent from "@/models/Parent";
 
-export async function PUT(request, { params }) {
-  const user = await getAuthUser(request);
-  const denied = requireRole(user, ["admin"]);
-  if (denied) return denied;
-
-  const { id } = await params;
-  const body = await request.json().catch(() => ({}));
+export const PUT = withAuth(["admin"], async ({ params, body }) => {
+  const { id } = params;
   const { rollNumber, classId, parentId, dateOfBirth, gender, address, admissionDate } = body;
-
-  await connectToDatabase();
 
   const existing = await Student.findById(id);
   if (!existing) {
@@ -33,37 +24,23 @@ export async function PUT(request, { params }) {
     }
   }
 
-  const updated = await Student.findByIdAndUpdate(
-    id,
-    {
-      rollNumber,
-      classId: classId || undefined,
-      parentId: newParentId,
-      dateOfBirth: dateOfBirth || undefined,
-      gender: gender || undefined,
-      address,
-      admissionDate: admissionDate || undefined,
-    },
-    { new: true }
-  )
-    .populate("userId", "name email")
-    .populate("classId")
-    .populate({ path: "parentId", populate: { path: "userId", select: "name email" } });
+  const updated = await withStudentDetails(
+    Student.findByIdAndUpdate(
+      id,
+      {
+        rollNumber,
+        classId: classId || undefined,
+        parentId: newParentId,
+        dateOfBirth: dateOfBirth || undefined,
+        gender: gender || undefined,
+        address,
+        admissionDate: admissionDate || undefined,
+      },
+      { new: true }
+    )
+  );
 
   return successResponse(updated, "Student updated");
-}
+});
 
-export async function DELETE(request, { params }) {
-  const user = await getAuthUser(request);
-  const denied = requireRole(user, ["admin"]);
-  if (denied) return denied;
-
-  const { id } = await params;
-
-  await connectToDatabase();
-  const deleted = await Student.findByIdAndDelete(id);
-  if (!deleted) {
-    return errorResponse("Student not found", 404);
-  }
-  return successResponse(null, "Student removed");
-}
+export const DELETE = withAuth(["admin"], ({ params }) => deleteById(Student, params.id, { label: "Student" }));

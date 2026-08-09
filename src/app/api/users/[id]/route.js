@@ -1,37 +1,11 @@
-import { connectToDatabase } from "@/lib/mongodb";
-import { getAuthUser } from "@/lib/auth";
-import { requireRole } from "@/lib/permissions";
-import { successResponse, errorResponse } from "@/lib/utils";
+import { withAuth, updateById } from "@/lib/route";
 import User from "@/models/User";
 
-export async function PUT(request, { params }) {
-  const user = await getAuthUser(request);
-  const denied = requireRole(user, ["admin"]);
-  if (denied) return denied;
-
-  const { id } = await params;
-  const body = await request.json().catch(() => ({}));
+export const PUT = withAuth(["admin"], async ({ params, body }) => {
   const { name, isActive } = body;
+  return updateById(User, params.id, { name, isActive }, { label: "User", select: "-password" });
+});
 
-  await connectToDatabase();
-  const updated = await User.findByIdAndUpdate(id, { name, isActive }, { new: true }).select("-password");
-  if (!updated) {
-    return errorResponse("User not found", 404);
-  }
-  return successResponse(updated, "User updated");
-}
-
-export async function DELETE(request, { params }) {
-  const user = await getAuthUser(request);
-  const denied = requireRole(user, ["admin"]);
-  if (denied) return denied;
-
-  const { id } = await params;
-
-  await connectToDatabase();
-  const deactivated = await User.findByIdAndUpdate(id, { isActive: false }, { new: true }).select("-password");
-  if (!deactivated) {
-    return errorResponse("User not found", 404);
-  }
-  return successResponse(deactivated, "User deactivated");
-}
+export const DELETE = withAuth(["admin"], ({ params }) =>
+  updateById(User, params.id, { isActive: false }, { label: "User", select: "-password", message: "User deactivated" })
+);

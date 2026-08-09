@@ -1,16 +1,9 @@
-import { connectToDatabase } from "@/lib/mongodb";
-import { getAuthUser } from "@/lib/auth";
-import { requireRole } from "@/lib/permissions";
+import { withAuth } from "@/lib/route";
 import { successResponse, errorResponse } from "@/lib/utils";
 import Message from "@/models/Message";
 
-export async function GET(request) {
-  const user = await getAuthUser(request);
-  const denied = requireRole(user, []);
-  if (denied) return denied;
-
+export const GET = withAuth([], async ({ request, user }) => {
   const withUserId = request.nextUrl.searchParams.get("with");
-  await connectToDatabase();
 
   const query = withUserId
     ? {
@@ -31,23 +24,17 @@ export async function GET(request) {
     .sort({ createdAt: 1 });
 
   return successResponse(messages);
-}
+});
 
-export async function POST(request) {
-  const user = await getAuthUser(request);
-  const denied = requireRole(user, []);
-  if (denied) return denied;
-
-  const body = await request.json().catch(() => ({}));
+export const POST = withAuth([], async ({ user, body }) => {
   const { receiverId, content } = body;
   if (!receiverId || !content) {
     return errorResponse("receiverId and content are required", 400);
   }
 
-  await connectToDatabase();
   const created = await Message.create({ senderId: user._id, receiverId, content });
   await created.populate("senderId", "name role");
   await created.populate("receiverId", "name role");
 
   return successResponse(created, "Message sent", { status: 201 });
-}
+});

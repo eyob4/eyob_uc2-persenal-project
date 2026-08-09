@@ -1,9 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { apiFetch } from "../../lib/api";
-
-const ROLE_COLOR = { admin: "#6366f1", teacher: "#8b5cf6", student: "#10b981", parent: "#f59e0b" };
+import { apiJson, apiJsonAll } from "@/app/lib/api";
+import { ROLES, ROLE_COLOR } from "@/app/lib/display";
+import PageHeader from "@/components/ui/PageHeader";
+import Spinner from "@/components/ui/Spinner";
+import TableWrap from "@/components/ui/TableWrap";
 
 export default function AdminDashboard() {
   const [users, setUsers]       = useState([]);
@@ -12,19 +14,17 @@ export default function AdminDashboard() {
   const [error, setError]       = useState("");
 
   useEffect(() => {
-    Promise.all([apiFetch("/api/users"), apiFetch("/api/students")]).then(async ([uRes, sRes]) => {
-      const uJson = await uRes?.json();
-      const sJson = await sRes?.json();
-      if (uRes?.ok) setUsers(uJson.data); else setError("Failed to load data");
-      if (sRes?.ok) setStudents(sJson.data);
+    apiJsonAll(["/api/users", "/api/students"]).then(([userList, studentList]) => {
+      if (userList.ok) setUsers(userList.data); else setError("Failed to load data");
+      if (studentList.ok) setStudents(studentList.data);
       setLoading(false);
     });
   }, []);
 
   async function deleteStudent(id) {
     if (!confirm("Delete this student?")) return;
-    const res = await apiFetch(`/api/students/${id}`, { method: "DELETE" });
-    if (res?.ok) setStudents((s) => s.filter((x) => x._id !== id));
+    const { ok } = await apiJson(`/api/students/${id}`, { method: "DELETE" });
+    if (ok) setStudents((s) => s.filter((x) => x._id !== id));
   }
 
   const counts = users.reduce((a, u) => { a[u.role] = (a[u.role] || 0) + 1; return a; }, {});
@@ -34,14 +34,10 @@ export default function AdminDashboard() {
 
   return (
     <div style={{ maxWidth: 900 }}>
-      <div className="page-header">
-        <h1 className="page-title">Admin Dashboard</h1>
-        <p className="page-sub">System overview and user management</p>
-      </div>
+      <PageHeader title="Admin Dashboard" subtitle="System overview and user management" />
 
-      {/* Stats */}
       <div className="stat-grid">
-        {["admin","teacher","student","parent"].map((r) => (
+        {ROLES.map((r) => (
           <div key={r} className="stat-card">
             <div className="stat-value" style={{ color: ROLE_COLOR[r] }}>{counts[r] || 0}</div>
             <div className="stat-label">{r}s</div>
@@ -49,10 +45,9 @@ export default function AdminDashboard() {
         ))}
       </div>
 
-      {/* Users */}
       <div className="section">
         <p className="section-title">All Users</p>
-        <div className="table-wrap">
+        <TableWrap>
           <table>
             <thead><tr><th>Name</th><th>Email</th><th>Role</th></tr></thead>
             <tbody>
@@ -67,13 +62,12 @@ export default function AdminDashboard() {
               ))}
             </tbody>
           </table>
-        </div>
+        </TableWrap>
       </div>
 
-      {/* Students */}
       <div className="section">
         <p className="section-title">Students</p>
-        <div className="table-wrap">
+        <TableWrap>
           <table>
             <thead><tr><th>Name</th><th>Grade</th><th>Parent</th><th></th></tr></thead>
             <tbody>
@@ -87,12 +81,8 @@ export default function AdminDashboard() {
               ))}
             </tbody>
           </table>
-        </div>
+        </TableWrap>
       </div>
     </div>
   );
-}
-
-function Spinner() {
-  return <div style={{ display: "flex", alignItems: "center", gap: 8, color: "var(--text-2)" }}><span className="spinner" /> Loading…</div>;
 }

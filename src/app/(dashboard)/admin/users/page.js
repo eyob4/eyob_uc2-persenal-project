@@ -1,47 +1,26 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { apiFetch } from "../../../lib/api";
-
-const ROLE_COLOR = { admin: "#6366f1", teacher: "#8b5cf6", student: "#10b981", parent: "#f59e0b" };
+import { capitalize, initial, ROLES, ROLE_COLOR } from "@/app/lib/display";
+import { useAdminResource } from "@/hooks/useAdminResource";
+import { useFormFields } from "@/hooks/useFormFields";
+import Alert from "@/components/ui/Alert";
+import FormCard, { FormActions, NewButton } from "@/components/ui/FormCard";
+import PageHeader from "@/components/ui/PageHeader";
+import { RowAvatar } from "@/components/ui/RowActions";
+import Spinner from "@/components/ui/Spinner";
+import TableWrap from "@/components/ui/TableWrap";
 
 const EMPTY = { name: "", email: "", password: "", role: "student" };
 
 export default function AdminUsersPage() {
-  const [users, setUsers]     = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [form, setForm]       = useState(EMPTY);
-  const [msg, setMsg]         = useState(null);
-  const [saving, setSaving]   = useState(false);
-  const [showForm, setShowForm] = useState(false);
-
-  useEffect(() => {
-    loadUsers();
-  }, []);
-
-  async function loadUsers() {
-    const res  = await apiFetch("/api/users");
-    const json = await res?.json();
-    if (res?.ok) setUsers(json.data);
-    setLoading(false);
-  }
-
-  const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
+  const { items: users, loading, saving, msg, mode, create, toggleNew } =
+    useAdminResource({ listPath: "/api/users", label: "User" });
+  const { values: form, set, reset } = useFormFields(EMPTY);
 
   async function handleCreate(e) {
     e.preventDefault();
-    setSaving(true); setMsg(null);
-    const res = await apiFetch("/api/users", { method: "POST", body: JSON.stringify(form) });
-    const data = await res?.json();
-    setSaving(false);
-    if (res?.ok) {
-      setMsg({ ok: true, text: `User "${form.name}" created.` });
-      setForm(EMPTY);
-      setShowForm(false);
-      loadUsers();
-    } else {
-      setMsg({ ok: false, text: data?.message || "Failed to create user." });
-    }
+    const created = await create(form, `User "${form.name}" created.`);
+    if (created) reset();
   }
 
   const counts = users.reduce((a, u) => { a[u.role] = (a[u.role] || 0) + 1; return a; }, {});
@@ -50,19 +29,14 @@ export default function AdminUsersPage() {
 
   return (
     <div style={{ maxWidth: 860 }}>
-      <div className="page-header" style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between" }}>
-        <div>
-          <h1 className="page-title">Users</h1>
-          <p className="page-sub">Manage all system accounts</p>
-        </div>
-        <button onClick={() => { setShowForm((v) => !v); setMsg(null); }} className="btn btn-primary" style={{ padding: "8px 16px" }}>
-          {showForm ? "Cancel" : "+ New User"}
-        </button>
-      </div>
+      <PageHeader
+        title="Users"
+        subtitle="Manage all system accounts"
+        action={<NewButton open={mode === "new"} onClick={toggleNew} label="New User" />}
+      />
 
-      {/* Stats */}
       <div className="stat-grid" style={{ marginBottom: 20 }}>
-        {["admin","teacher","student","parent"].map((r) => (
+        {ROLES.map((r) => (
           <div key={r} className="stat-card">
             <div className="stat-value" style={{ color: ROLE_COLOR[r] }}>{counts[r] || 0}</div>
             <div className="stat-label">{r}s</div>
@@ -70,11 +44,8 @@ export default function AdminUsersPage() {
         ))}
       </div>
 
-      {/* Create form */}
-      {showForm && (
-        <div className="card" style={{ marginBottom: 20 }}>
-          <p style={{ fontWeight: 600, color: "var(--text)", marginBottom: 14, fontSize: 14 }}>Create New User</p>
-          {msg && <div className={`alert ${msg.ok ? "alert-success" : "alert-error"}`} style={{ marginBottom: 12 }}>{msg.text}</div>}
+      {mode === "new" && (
+        <FormCard title="Create New User">
           <form onSubmit={handleCreate} className="form-grid form-grid-2">
             <div>
               <label className="form-label">Full Name</label>
@@ -91,24 +62,17 @@ export default function AdminUsersPage() {
             <div>
               <label className="form-label">Role</label>
               <select value={form.role} onChange={set("role")} className="input">
-                {["admin","teacher","student","parent"].map((r) => (
-                  <option key={r} value={r}>{r.charAt(0).toUpperCase() + r.slice(1)}</option>
-                ))}
+                {ROLES.map((r) => <option key={r} value={r}>{capitalize(r)}</option>)}
               </select>
             </div>
-            <div style={{ gridColumn: "1 / -1" }}>
-              <button type="submit" disabled={saving} className="btn btn-primary" style={{ padding: "9px 20px" }}>
-                {saving ? <><span className="spinner" style={{ borderTopColor: "#fff" }} /> Saving…</> : "Create User"}
-              </button>
-            </div>
+            <FormActions saving={saving} submitLabel="Create User" />
           </form>
-        </div>
+        </FormCard>
       )}
 
-      {msg && !showForm && <div className={`alert ${msg.ok ? "alert-success" : "alert-error"}`} style={{ marginBottom: 16 }}>{msg.text}</div>}
+      <Alert message={msg} style={{ marginBottom: 16 }} />
 
-      {/* Table */}
-      <div className="table-wrap">
+      <TableWrap>
         <table>
           <thead>
             <tr><th>Name</th><th>Email</th><th>Role</th><th>Linked</th></tr>
@@ -118,9 +82,7 @@ export default function AdminUsersPage() {
               <tr key={u._id}>
                 <td style={{ fontWeight: 500 }}>
                   <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                    <div style={{ width: 30, height: 30, borderRadius: 8, background: ROLE_COLOR[u.role] + "20", color: ROLE_COLOR[u.role], display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 700, fontSize: 12, flexShrink: 0 }}>
-                      {u.name.charAt(0).toUpperCase()}
-                    </div>
+                    <RowAvatar initial={initial(u.name)} background={ROLE_COLOR[u.role] + "20"} color={ROLE_COLOR[u.role]} />
                     {u.name}
                   </div>
                 </td>
@@ -135,11 +97,7 @@ export default function AdminUsersPage() {
             ))}
           </tbody>
         </table>
-      </div>
+      </TableWrap>
     </div>
   );
-}
-
-function Spinner() {
-  return <div style={{ display: "flex", alignItems: "center", gap: 8, color: "var(--text-2)" }}><span className="spinner" /> Loading…</div>;
 }
